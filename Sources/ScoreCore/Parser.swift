@@ -33,6 +33,7 @@ public enum Parser {
         match.start = try Site.date(board.field(".date em") + " " + (time.isEmpty ? preTime : time))
         let path = match.home.logo?.pathComponents ?? []
         if let files = path.firstIndex(of: "files"), path.indices.contains(files + 1) { match.season = path[files + 1] }
+        match.plays = try plays(in: doc)
         return match
     }
 }

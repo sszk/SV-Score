@@ -40,7 +40,8 @@ extension Parser {
         return try rows.map { row in
             let teams = try row.select("ul.reset > li").array()
             guard teams.count >= 2, let a = try row.select("a[href^=/match/detail/]").first(),
-                  let id = try Site.matchID(URL(string: a.attr("href"), relativeTo: Site.root)!.absoluteString) else { throw SourceError.structure }
+                  let url = try URL(string: a.attr("href"), relativeTo: Site.root),
+                  let id = Site.matchID(url.absoluteString) else { throw SourceError.structure }
             let games = try teams.prefix(2).map { try $0.values(".game span") }
             let sets = Pair(games.compactMap { $0.last })
             let time = try row.field(".time em")
@@ -74,7 +75,8 @@ extension Parser {
                     day = Site.date("\(year).\(label) 00:00")
                 }
                 guard let day, let anchor = try slide.select(".field > a[href^=/match/detail/]").first(),
-                      let id = try Site.matchID(URL(string: anchor.attr("href"), relativeTo: Site.root)!.absoluteString) else { continue }
+                      let url = try URL(string: anchor.attr("href"), relativeTo: Site.root),
+                      let id = Site.matchID(url.absoluteString) else { continue }
                 let time = try anchor.field("p")
                 guard let start = Site.date("\(year).\(Site.calendar.component(.month, from: day)).\(Site.calendar.component(.day, from: day)) " + time), start > now else { continue }
                 let sides = try anchor.select(".match li").array()

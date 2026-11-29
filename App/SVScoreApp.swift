@@ -3,6 +3,7 @@ import ScoreCore
 
 @main
 struct SVScoreApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = Store()
     @AppStorage("menuBar") private var menuBar = true
     var body: some Scene {

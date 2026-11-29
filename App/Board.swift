@@ -3,6 +3,7 @@ import ScoreCore
 
 struct Board: View {
     @EnvironmentObject var store: Store
+    @AppStorage("lastPlay") private var lastPlay = true
     @State private var picking = false
     @State private var input = ""
     var body: some View {
@@ -13,9 +14,14 @@ struct Board: View {
                 Button("Open") { store.choose(input) }.disabled(input.isEmpty)
             }
             if let match = store.match {
-                Score(match: match)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Score(match: match)
+                        if lastPlay { History(plays: match.plays).id(match.id) }
+                    }.frame(maxWidth: .infinity)
+                }
             } else {
-                ContentUnavailableView(store.busy ? "Loading match…" : "Select a match", systemImage: "volleyball")
+                ContentUnavailableView(store.busy || store.loadingDay ? "Loading match…" : "Select a match", systemImage: "volleyball")
             }
             Spacer(minLength: 0)
             if let error = store.error {
@@ -24,15 +30,16 @@ struct Board: View {
             HStack {
                 Link("Source: SV.LEAGUE", destination: store.match?.officialURL ?? Site.root)
                 Spacer()
-                if let date = store.updated { Text("Updated \(date, style: .time)") }
+                if let date = store.updated { Text("Updated \(date.formatted(date: .omitted, time: .standard))") }
                 Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                    .help("Refresh").disabled(store.busy || store.selected.isEmpty)
+                    .help("Refresh").disabled(store.busy || store.loadingDay)
             }.font(.caption)
         }.padding().frame(minWidth: 350, minHeight: 360).sheet(isPresented: $picking) { Matches().environmentObject(store) }.onAppear { store.start() }
     }
 }
 
 struct Score: View {
+    @AppStorage("logos") var logos = true
     let match: Match
     var body: some View {
         VStack(spacing: 10) {
@@ -73,6 +80,7 @@ struct Score: View {
     }
     func side(_ team: Team, _ points: Int?) -> some View {
         VStack {
+            if logos { TeamLogo(url: team.logo) }
             Text(team.name).font(.headline).lineLimit(1)
             Text(points.map(String.init) ?? "–").font(.system(size: 48, weight: .bold, design: .rounded))
                 .contentTransition(.numericText()).animation(.easeOut(duration: 0.18), value: points)

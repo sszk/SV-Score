@@ -57,3 +57,36 @@ final class ClientTests: XCTestCase {
         }
     }
 }
+
+extension ScoreTests {
+    func testNotifications() throws {
+        var tracker = EventTracker()
+        let pre = try read("pre", [], [])
+        let live = try read("live",[0,0],["0-0"])
+        let next = try read("live",[1,0],["27-25"])
+        let final = try read("pre",[3,0],[])
+        XCTAssertEqual(tracker.changes(from: nil, to: next), [])
+        XCTAssertEqual(tracker.changes(from: pre, to: live), [.start])
+        XCTAssertEqual(tracker.changes(from: live, to: next), [.set(1)])
+        XCTAssertEqual(tracker.changes(from: live, to: next), [])
+        XCTAssertEqual(tracker.changes(from: next, to: final), [.finish])
+        XCTAssertEqual(tracker.changes(from: next, to: final), [])
+    }
+    @MainActor func testSwitchCancelsBeforeReplacement() async {
+        let worker = MatchWorker()
+        let started = expectation(description: "first match started")
+        let done = expectation(description: "second match loaded")
+        var cancelled = false
+        worker.replace {
+            started.fulfill()
+            do { try await Task.sleep(for: .seconds(20)); XCTFail("Expected cancellation") }
+            catch { cancelled = Task.isCancelled }
+        }
+        await fulfillment(of: [started], timeout: 2)
+        worker.replace {
+            XCTAssertTrue(cancelled)
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 2)
+    }
+}

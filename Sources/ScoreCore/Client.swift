@@ -2,6 +2,10 @@ import Foundation
 
 public protocol MatchSource {
     func match(_ id: String) async throws -> Match
+    func resumeAccess() async
+    func schedule(on date: Date) async throws -> [Match]
+    func nextFavorite(_ favorites: [String]) async throws -> Match?
+    func teams() async throws -> [Team]
 }
 
 public actor LeagueClient: MatchSource {
@@ -12,6 +16,7 @@ public actor LeagueClient: MatchSource {
     }
     let session: URLSession
     var entries: [URL: Entry] = [:]
+    private var pending: [URL: [CheckedContinuation<Void, Never>]] = [:]
     var restriction: SourceError?
     var retryAfter: Date?
     public init(session: URLSession = .shared) { self.session = session }
@@ -31,6 +36,15 @@ public actor LeagueClient: MatchSource {
     }
 
     func page(_ url: URL) async throws -> String {
+        while pending[url] != nil {
+            await withCheckedContinuation { pending[url, default: []].append($0) }
+            try Task.checkCancellation()
+        }
+        pending[url] = []
+        defer {
+            let waiting = pending.removeValue(forKey: url) ?? []
+            for continuation in waiting { continuation.resume() }
+        }
         try Task.checkCancellation()
         if let restriction { throw restriction }
         if let retryAfter, retryAfter > Date() { throw SourceError.http(503, retryAfter) }

@@ -3,7 +3,10 @@ import ScoreCore
 
 extension Store {
     var favorites: [String] { favoriteList.split(separator: ",").map(String.init) }
-    func setFavorites(_ ids: [String]) { favoriteList = ids.joined(separator: ",") }
+    func setFavorites(_ ids: [String]) {
+        objectWillChange.send()
+        favoriteList = ids.joined(separator: ",")
+    }
     func start() {
         guard !started else { return }
         started = true
@@ -11,6 +14,7 @@ extension Store {
     }
     func loadDay(_ day: Date, startup: Bool = false) {
         dayTask?.cancel()
+        if startup { error = nil }
         loadingDay = true
         dayError = nil
         listings = []

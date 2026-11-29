@@ -10,23 +10,26 @@ final class Store: ObservableObject {
     @Published var dayError: String?
     var started = false
     var dayTask: Task<Void,Never>?
-    let client = LeagueClient()
+    let client: any MatchSource
     @Published var match: Match?
     @Published var error: String?
     @Published var updated: Date?
     @Published var busy = false
-    var selected = ""
-    private var worker: Task<Void, Never>?
+    @Published private(set) var selected = ""
+    private let worker = MatchWorker()
+    private var tracker = EventTracker()
     private var generation = UUID()
     private var earliest = Date.distantPast
     private var sleeping = false
     private var stopped = false
+    private var baselineAfterSleep = false
     private var failures = 0
     private var observers: [NSObjectProtocol] = []
     @AppStorage("autoRefresh") var automatic = true
     @AppStorage("minimumInterval") var minimum = 30.0
 
-    init() {
+    init(client: any MatchSource = LeagueClient()) {
+        self.client = client
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.sleep() }
@@ -36,12 +39,15 @@ final class Store: ObservableObject {
         })
     }
     func sleep() {
+        dayTask?.cancel()
+        baselineAfterSleep = true
         sleeping = true
-        worker?.cancel()
+        worker.cancel()
         busy = false
     }
     func wake() {
         sleeping = false
+        if selected.isEmpty && loadingDay { loadDay(Date(), startup: true); return }
         if automatic && !stopped && RefreshPolicy.delay(match, minimum: minimum) != nil { restart() }
     }
     func choose(_ input: String) {
@@ -57,33 +63,44 @@ final class Store: ObservableObject {
         restart()
     }
     func refresh() {
-        guard !busy, !sleeping, !selected.isEmpty else { return }
+        guard !busy, !sleeping else { return }
+        if selected.isEmpty {
+            Task { await client.resumeAccess(); loadDay(Date(), startup: true) }
+            return
+        }
         stopped = false
         restart(manual: true)
     }
     func settingsChanged() {
-        if !automatic { if !busy { worker?.cancel() }; return }
+        if !automatic { if !busy { worker.cancel() }; return }
         if !busy && !stopped && RefreshPolicy.delay(match, minimum: minimum) != nil { restart() }
     }
     private func restart(manual: Bool = false) {
-        let previous = worker
-        previous?.cancel()
+        worker.cancel()
         let token = UUID()
         generation = token
         busy = false
         guard !selected.isEmpty, !sleeping else { return }
-        worker = Task {
-            await previous?.value
+        worker.replace { [self] in
             guard !Task.isCancelled else { return }
-            if manual { await client.resumeAccess() }
+            var resumeRequested = manual
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(max(0, earliest.timeIntervalSinceNow)))
                     try Task.checkCancellation()
+                    if resumeRequested {
+                        await client.resumeAccess()
+                        resumeRequested = false
+                    }
                     busy = true
                     let result = try await client.match(selected)
                     guard generation == token, !Task.isCancelled else { return }
-                    if result != match { match = result }
+                    if result != match {
+                        let events = tracker.changes(from: baselineAfterSleep ? nil : match, to: result)
+                        if Selection.rank(result, favorites: favorites) != nil { Alerts.send(events, for: result) }
+                        match = result
+                    }
+                    baselineAfterSleep = false
                     updated = Date()
                     error = nil
                     failures = 0
