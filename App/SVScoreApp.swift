@@ -8,5 +8,6 @@ struct SVScoreApp: App {
         Window("SV Score", id: "board") {
             Board().environmentObject(store)
         }.defaultSize(width: 420, height: 470)
+        Settings { ScrollView { Favorites().padding() }.frame(width: 360, height: 320).environmentObject(store) }
     }
 }

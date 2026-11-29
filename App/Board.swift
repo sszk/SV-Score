@@ -3,10 +3,12 @@ import ScoreCore
 
 struct Board: View {
     @EnvironmentObject var store: Store
+    @State private var picking = false
     @State private var input = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
+                Button { picking = true } label: { Image(systemName: "calendar") }.help("Choose match")
                 TextField("Match ID or official URL", text: $input).onSubmit { store.choose(input) }
                 Button("Open") { store.choose(input) }.disabled(input.isEmpty)
             }
@@ -26,7 +28,7 @@ struct Board: View {
                 Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .help("Refresh").disabled(store.busy || store.selected.isEmpty)
             }.font(.caption)
-        }.padding().frame(minWidth: 350, minHeight: 360)
+        }.padding().frame(minWidth: 350, minHeight: 360).sheet(isPresented: $picking) { Matches().environmentObject(store) }.onAppear { store.start() }
     }
 }
 

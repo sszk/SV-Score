@@ -4,6 +4,12 @@ import ScoreCore
 
 @MainActor
 final class Store: ObservableObject {
+    @AppStorage("favorites") var favoriteList = "himeji"
+    @Published var listings: [Match] = []
+    @Published var loadingDay = false
+    @Published var dayError: String?
+    var started = false
+    var dayTask: Task<Void,Never>?
     let client = LeagueClient()
     @Published var match: Match?
     @Published var error: String?
