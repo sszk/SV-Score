@@ -1,0 +1,79 @@
+import SwiftUI
+import ScoreCore
+
+struct Board: View {
+    @EnvironmentObject var store: Store
+    @State private var input = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                TextField("Match ID or official URL", text: $input).onSubmit { store.choose(input) }
+                Button("Open") { store.choose(input) }.disabled(input.isEmpty)
+            }
+            if let match = store.match {
+                Score(match: match)
+            } else {
+                ContentUnavailableView(store.busy ? "Loading match…" : "Select a match", systemImage: "volleyball")
+            }
+            Spacer(minLength: 0)
+            if let error = store.error {
+                Text((store.match == nil ? "" : "Showing last score. ") + error).foregroundStyle(.orange).font(.caption).textSelection(.enabled)
+            }
+            HStack {
+                Link("Source: SV.LEAGUE", destination: store.match?.officialURL ?? Site.root)
+                Spacer()
+                if let date = store.updated { Text("Updated \(date, style: .time)") }
+                Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Refresh").disabled(store.busy || store.selected.isEmpty)
+            }.font(.caption)
+        }.padding().frame(minWidth: 350, minHeight: 360)
+    }
+}
+
+struct Score: View {
+    let match: Match
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text([match.league, match.round].filter { !$0.isEmpty }.joined(separator: " / "))
+                Spacer()
+                Text(match.status.rawValue.uppercased()).foregroundStyle(match.status == .live ? Color.red : .secondary)
+            }.font(.caption.bold())
+            if let start = match.start { Text(start.formatted(date: .abbreviated, time: .shortened) + " · " + match.venue).font(.caption).foregroundStyle(.secondary) }
+            HStack {
+                side(match.home, match.lastPoints?.home)
+                VStack {
+                    Text(match.activeSet.map { "SET \($0)" } ?? "SETS").font(.caption)
+                    Text(match.sets?.display ?? "–").font(.title3.bold())
+                }.frame(width: 70)
+                side(match.away, match.lastPoints?.away)
+            }
+            Divider()
+            Grid(horizontalSpacing: 12, verticalSpacing: 6) {
+                GridRow {
+                    Text("TEAM")
+                    ForEach(1...5, id: \.self) { Text("\($0)") }
+                    Text("SET")
+                }.font(.caption.bold()).foregroundStyle(.secondary)
+                ForEach([true,false], id: \.self) { home in
+                    GridRow {
+                        Text(home ? match.home.name : match.away.name).gridColumnAlignment(.leading)
+                        ForEach(0..<5) { index in
+                            let pair = match.points.indices.contains(index) ? match.points[index] : nil
+                            Text(pair.map { String(home ? $0.home : $0.away) } ?? "–")
+                                .foregroundStyle(match.activeSet == index + 1 ? Color.accentColor : .primary)
+                        }
+                        Text(match.sets.map { String(home ? $0.home : $0.away) } ?? "–").bold()
+                    }
+                }
+            }.font(.callout)
+        }.monospacedDigit()
+    }
+    func side(_ team: Team, _ points: Int?) -> some View {
+        VStack {
+            Text(team.name).font(.headline).lineLimit(1)
+            Text(points.map(String.init) ?? "–").font(.system(size: 48, weight: .bold, design: .rounded))
+                .contentTransition(.numericText()).animation(.easeOut(duration: 0.18), value: points)
+        }.frame(maxWidth: .infinity)
+    }
+}
