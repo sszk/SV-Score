@@ -62,7 +62,8 @@ final class Store: ObservableObject {
         restart(manual: true)
     }
     func settingsChanged() {
-        if !busy && !stopped { restart() }
+        if !automatic { if !busy { worker?.cancel() }; return }
+        if !busy && !stopped && RefreshPolicy.delay(match, minimum: minimum) != nil { restart() }
     }
     private func restart(manual: Bool = false) {
         let previous = worker

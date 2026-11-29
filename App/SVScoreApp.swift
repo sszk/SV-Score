@@ -4,10 +4,17 @@ import ScoreCore
 @main
 struct SVScoreApp: App {
     @StateObject private var store = Store()
+    @AppStorage("menuBar") private var menuBar = true
     var body: some Scene {
         Window("SV Score", id: "board") {
-            Board().environmentObject(store)
+            DesktopBoard().environmentObject(store)
         }.defaultSize(width: 420, height: 470)
-        Settings { ScrollView { Favorites().padding() }.frame(width: 360, height: 320).environmentObject(store) }
+        Settings { Preferences().environmentObject(store) }
+        MenuBarExtra(isInserted: $menuBar) {
+            ScoreMenu().environmentObject(store)
+        } label: {
+            if let score = store.menuScore { Text(score) }
+            else { Image(systemName: "volleyball") }
+        }
     }
 }
