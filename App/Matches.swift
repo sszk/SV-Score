@@ -15,11 +15,17 @@ extension Store {
     func loadDay(_ day: Date, startup: Bool = false) {
         dayTask?.cancel()
         if startup { error = nil }
+        pendingDay = (day, startup)
         loadingDay = true
         dayError = nil
         listings = []
         dayTask = Task {
-            defer { if !Task.isCancelled { loadingDay = false } }
+            defer {
+                if !Task.isCancelled {
+                    loadingDay = false
+                    pendingDay = nil
+                }
+            }
             do {
                 let matches = try await client.schedule(on: day)
                 try Task.checkCancellation()
@@ -67,7 +73,11 @@ struct Matches: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-        }.padding().frame(width: 390, height: 390).onAppear { store.loadDay(day) }
+        }.padding()
+        #if os(macOS)
+        .frame(width: 390, height: 390)
+        #endif
+        .onAppear { store.loadDay(day) }
     }
 }
 
@@ -93,7 +103,7 @@ struct Favorites: View {
                 }
             }.disabled(teams.isEmpty)
             if let error { Text(error).font(.caption); Button("Retry") { attempt += 1 } }
-        }.task(id: attempt) {
+        }.buttonStyle(.borderless).task(id: attempt) {
             do {
                 if attempt > 0 { await store.client.resumeAccess() }
                 teams = try await store.client.teams()

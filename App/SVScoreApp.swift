@@ -3,8 +3,32 @@ import ScoreCore
 
 @main
 struct SVScoreApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = Store()
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack {
+                Board()
+                    .navigationTitle("SV Score")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        NavigationLink {
+                            Preferences().navigationTitle("Settings")
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
+                        }
+                    }
+            }.environmentObject(store)
+        }.onChange(of: phase) {
+            if phase == .background { store.sleep() }
+            if phase == .active { store.wake() }
+        }
+    }
+    #else
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("menuBar") private var menuBar = true
     var body: some Scene {
         Window("SV Score", id: "board") {
@@ -18,4 +42,5 @@ struct SVScoreApp: App {
             else { Image(systemName: "volleyball") }
         }
     }
+    #endif
 }

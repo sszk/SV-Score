@@ -6,12 +6,29 @@ struct Board: View {
     @AppStorage("lastPlay") private var lastPlay = true
     @State private var picking = false
     @State private var input = ""
+    @FocusState private var enteringMatch: Bool
+
+    private func openMatch() {
+        enteringMatch = false
+        store.choose(input)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Button { picking = true } label: { Image(systemName: "calendar") }.help("Choose match")
-                TextField("Match ID or official URL", text: $input).onSubmit { store.choose(input) }
-                Button("Open") { store.choose(input) }.disabled(input.isEmpty)
+                Button { picking = true } label: {
+                    Label("Choose match", systemImage: "calendar")
+                        .labelStyle(.iconOnly)
+                        #if os(iOS)
+                        .frame(minWidth: 44, minHeight: 44)
+                        #endif
+                }.help("Choose match")
+                TextField("Match ID or official URL", text: $input)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    #endif
+                    .focused($enteringMatch).onSubmit(openMatch)
+                Button("Open", action: openMatch).disabled(input.isEmpty)
             }
             if let match = store.match {
                 ScrollView {
@@ -31,10 +48,20 @@ struct Board: View {
                 Link("Source: SV.LEAGUE", destination: store.match?.officialURL ?? Site.root)
                 Spacer()
                 if let date = store.updated { Text("Updated \(date.formatted(date: .omitted, time: .standard))") }
-                Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                Button { store.refresh() } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                        .labelStyle(.iconOnly)
+                        #if os(iOS)
+                        .frame(minWidth: 44, minHeight: 44)
+                        #endif
+                }
                     .help("Refresh").disabled(store.busy || store.loadingDay)
             }.font(.caption)
-        }.padding().frame(minWidth: 350, minHeight: 360).sheet(isPresented: $picking) { Matches().environmentObject(store) }.onAppear { store.start() }
+        }.padding()
+        #if os(macOS)
+        .frame(minWidth: 350, minHeight: 360)
+        #endif
+        .sheet(isPresented: $picking) { Matches().environmentObject(store) }.onAppear { store.start() }
     }
 }
 

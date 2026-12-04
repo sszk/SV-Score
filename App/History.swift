@@ -30,10 +30,10 @@ struct History: View {
 
 struct TeamLogo: View {
     let url: URL?
-    @State private var logo: NSImage?
+    @State private var logo: Image?
     var body: some View {
         Group {
-            if let logo { Image(nsImage: logo).resizable().scaledToFit() }
+            if let logo { logo.resizable().scaledToFit() }
             else { Color.clear }
         }.frame(width: 36, height: 36).accessibilityHidden(true).task(id: url) {
             logo = nil
@@ -41,7 +41,13 @@ struct TeamLogo: View {
             var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad)
             request.setValue("SV Score/1.0 (team logo)", forHTTPHeaderField: "User-Agent")
             if let (data,response) = try? await URLSession.shared.data(for: request),
-               (response as? HTTPURLResponse)?.statusCode == 200, !Task.isCancelled { logo = NSImage(data: data) }
+               (response as? HTTPURLResponse)?.statusCode == 200, !Task.isCancelled {
+                #if os(iOS)
+                logo = UIImage(data: data).map { Image(uiImage: $0) }
+                #else
+                logo = NSImage(data: data).map { Image(nsImage: $0) }
+                #endif
+            }
         }
     }
 }

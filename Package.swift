@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "ScoreCore", platforms: [.macOS(.v14)],
+    name: "ScoreCore", platforms: [.macOS(.v14), .iOS(.v17)],
     products: [.library(name: "ScoreCore", targets: ["ScoreCore"])],
     dependencies: [.package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.3")],
     targets: [

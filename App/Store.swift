@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 import ScoreCore
 
@@ -24,12 +26,16 @@ final class Store: ObservableObject {
     private var stopped = false
     private var baselineAfterSleep = false
     private var failures = 0
+    var pendingDay: (date: Date, startup: Bool)?
+    #if os(macOS)
     private var observers: [NSObjectProtocol] = []
+    #endif
     @AppStorage("autoRefresh") var automatic = true
     @AppStorage("minimumInterval") var minimum = 30.0
 
     init(client: any MatchSource = LeagueClient()) {
         self.client = client
+        #if os(macOS)
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.sleep() }
@@ -37,6 +43,7 @@ final class Store: ObservableObject {
         observers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.wake() }
         })
+        #endif
     }
     func sleep() {
         dayTask?.cancel()
@@ -46,8 +53,9 @@ final class Store: ObservableObject {
         busy = false
     }
     func wake() {
+        guard sleeping else { return }
         sleeping = false
-        if selected.isEmpty && loadingDay { loadDay(Date(), startup: true); return }
+        if let pendingDay { loadDay(pendingDay.date, startup: pendingDay.startup) }
         if automatic && !stopped && RefreshPolicy.delay(match, minimum: minimum) != nil { restart() }
     }
     func choose(_ input: String) {

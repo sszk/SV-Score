@@ -51,7 +51,7 @@ public actor LeagueClient: MatchSource {
         let prior = entries[url]
         if let prior, prior.freshUntil > Date() { return prior.html }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
-        request.setValue("SV Score/1.0 (personal macOS scoreboard)", forHTTPHeaderField: "User-Agent")
+        request.setValue("SV Score/1.0 (personal scoreboard)", forHTTPHeaderField: "User-Agent")
         request.setValue(prior?.etag, forHTTPHeaderField: "If-None-Match")
         request.setValue(prior?.modified, forHTTPHeaderField: "If-Modified-Since")
         let (data, response) = try await session.data(for: request)
