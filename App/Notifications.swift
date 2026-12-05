@@ -1,5 +1,61 @@
 import SwiftUI
 import UserNotifications
+import AVFoundation
+
+@MainActor
+enum UpdateSound {
+    private static var player: AVAudioPlayer?
+
+    static func play() {
+        #if os(iOS)
+        do {
+            let session = AVAudioSession.sharedInstance()
+            if UserDefaults.standard.bool(forKey: "soundInSilentMode") {
+                try session.setCategory(.playback, options: .mixWithOthers)
+            } else {
+                try session.setCategory(.ambient)
+            }
+        } catch {
+            return
+        }
+        #endif
+        do {
+            player = try AVAudioPlayer(data: soundData(UserDefaults.standard.integer(forKey: "updateSound")))
+            player?.play()
+        } catch {
+            player = nil
+        }
+    }
+
+    private static func soundData(_ selection: Int) -> Data {
+        let sampleRate = 22050
+        let duration = 0.3
+        let count = Int(Double(sampleRate) * duration)
+        let frequencies: [Double] = [880, 660, 440]
+        let frequency = frequencies.indices.contains(selection) ? frequencies[selection] : frequencies[0]
+        var data = Data()
+        func append<T: FixedWidthInteger>(_ value: T) {
+            var value = value.littleEndian
+            withUnsafeBytes(of: &value) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: "RIFF".utf8)
+        append(UInt32(36 + count * 2))
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        append(UInt32(16)); append(UInt16(1)); append(UInt16(1))
+        append(UInt32(sampleRate)); append(UInt32(sampleRate * 2))
+        append(UInt16(2)); append(UInt16(16))
+        data.append(contentsOf: "data".utf8)
+        append(UInt32(count * 2))
+        for index in 0..<count {
+            let time = Double(index) / Double(sampleRate)
+            let envelope = min(1, time * 100) * exp(-time * (selection == 2 ? 20 : 8))
+            let sample = sin(2 * .pi * frequency * time) * envelope * 0.3
+            append(Int16(sample * Double(Int16.max)))
+        }
+        return data
+    }
+}
+
 import ScoreCore
 
 enum Alerts {

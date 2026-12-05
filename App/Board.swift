@@ -4,6 +4,7 @@ import ScoreCore
 struct Board: View {
     @EnvironmentObject var store: Store
     @AppStorage("lastPlay") private var lastPlay = true
+    @AppStorage("updateSoundEnabled") private var updateSoundEnabled = false
     @State private var picking = false
     @State private var input = ""
     @FocusState private var enteringMatch: Bool
@@ -48,6 +49,13 @@ struct Board: View {
                 Link("Source: SV.LEAGUE", destination: store.match?.officialURL ?? Site.root)
                 Spacer()
                 if let date = store.updated { Text("Updated \(date.formatted(date: .omitted, time: .standard))") }
+                Button { updateSoundEnabled.toggle() } label: {
+                    Label(updateSoundEnabled ? "Mute update sounds" : "Enable update sounds", systemImage: updateSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .labelStyle(.iconOnly)
+                        #if os(iOS)
+                        .frame(minWidth: 44, minHeight: 44)
+                        #endif
+                }.help(updateSoundEnabled ? "Mute update sounds" : "Enable update sounds")
                 Button { store.refresh() } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                         .labelStyle(.iconOnly)

@@ -57,10 +57,16 @@ struct DesktopBoard: View {
     @EnvironmentObject var store: Store
     @AppStorage("compact") private var compact = false
     @AppStorage("pinned") private var pinned = false
+    @AppStorage("updateSoundEnabled") private var updateSoundEnabled = false
     var body: some View {
         Group {
             if compact { CompactScore() } else { Board() }
         }.toolbar {
+            if compact {
+                Button { updateSoundEnabled.toggle() } label: {
+                    Label(updateSoundEnabled ? "Mute update sounds" : "Enable update sounds", systemImage: updateSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                }.help(updateSoundEnabled ? "Mute update sounds" : "Enable update sounds")
+            }
             Button { compact.toggle() } label: { Image(systemName: compact ? "rectangle.expand.vertical" : "rectangle.compress.vertical") }
                 .help(compact ? "Full scoreboard" : "Compact mode")
             Button { pinned.toggle() } label: { Image(systemName: pinned ? "pin.fill" : "pin") }.help("Always on Top")

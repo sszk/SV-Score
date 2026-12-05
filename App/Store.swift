@@ -104,6 +104,9 @@ final class Store: ObservableObject {
                     let result = try await client.match(selected)
                     guard generation == token, !Task.isCancelled else { return }
                     if result != match {
+                        if match != nil && !baselineAfterSleep && UserDefaults.standard.bool(forKey: "updateSoundEnabled") {
+                            UpdateSound.play()
+                        }
                         let events = tracker.changes(from: baselineAfterSleep ? nil : match, to: result)
                         if Selection.rank(result, favorites: favorites) != nil { Alerts.send(events, for: result) }
                         match = result
