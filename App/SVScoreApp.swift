@@ -7,6 +7,7 @@ struct SVScoreApp: App {
     #if os(iOS)
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
+    @AppStorage("keepScreenAwake") private var keepScreenAwake = false
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,12 @@ struct SVScoreApp: App {
                     .navigationTitle("SV Score")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        Button {
+                            keepScreenAwake.toggle()
+                        } label: {
+                            Label("Keep Screen Awake", systemImage: keepScreenAwake ? "moon.zzz.fill" : "moon.zzz")
+                        }
+                        .accessibilityValue(keepScreenAwake ? "On" : "Off")
                         NavigationLink {
                             Preferences().navigationTitle("Settings")
                         } label: {
@@ -22,6 +29,9 @@ struct SVScoreApp: App {
                         }
                     }
             }.environmentObject(store)
+                .onChange(of: keepScreenAwake, initial: true) {
+                    UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
+                }
         }.onChange(of: phase) {
             if phase == .background { store.sleep() }
             if phase == .active { store.wake() }
