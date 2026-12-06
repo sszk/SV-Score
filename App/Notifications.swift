@@ -2,55 +2,36 @@ import SwiftUI
 import UserNotifications
 import AVFoundation
 
-@MainActor
 enum UpdateSound {
+    private static let playbackQueue = DispatchQueue(label: "UpdateSound.playback")
     private static var player: AVAudioPlayer?
-    #if os(iOS)
-    private static var playbackTask: Task<Void, Never>?
-    #endif
 
     static func play() {
+        let selection = UserDefaults.standard.integer(forKey: "updateSound")
         #if os(iOS)
-        playbackTask?.cancel()
-        playbackTask = Task {
-            await playOnIOS()
-        }
-        #else
-        playSound()
+        let soundInSilentMode = UserDefaults.standard.bool(forKey: "soundInSilentMode")
         #endif
-    }
-
-    #if os(iOS)
-    private static func playOnIOS() async {
-        do {
-            let session = AVAudioSession.sharedInstance()
-            if UserDefaults.standard.bool(forKey: "soundInSilentMode") {
-                try session.setCategory(.playback, options: .mixWithOthers)
-            } else {
-                try session.setCategory(.ambient)
-            }
-            if #available(iOS 27.0, *) {
-                guard try await session.activate() else {
-                    NSLog("Unable to activate audio session")
-                    return
+        playbackQueue.async {
+            #if os(iOS)
+            do {
+                let session = AVAudioSession.sharedInstance()
+                if soundInSilentMode {
+                    try session.setCategory(.playback, options: .mixWithOthers)
+                } else {
+                    try session.setCategory(.ambient)
                 }
-            } else {
-                try await Task.detached {
-                    try AVAudioSession.sharedInstance().setActive(true)
-                }.value
+            } catch {
+                NSLog("Unable to configure audio session: %@", error.localizedDescription)
+                return
             }
-        } catch {
-            NSLog("Unable to activate audio session: %@", error.localizedDescription)
-            return
+            #endif
+            playSound(selection)
         }
-        guard !Task.isCancelled else { return }
-        playSound()
     }
-    #endif
 
-    private static func playSound() {
+    private static func playSound(_ selection: Int) {
         do {
-            player = try AVAudioPlayer(data: soundData(UserDefaults.standard.integer(forKey: "updateSound")))
+            player = try AVAudioPlayer(data: soundData(selection))
             if player?.play() != true {
                 NSLog("Unable to play update sound")
             }
