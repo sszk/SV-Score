@@ -48,7 +48,7 @@ private final class SoundWorker: NSObject {
 
     private func playSound(_ selection: Int) {
         do {
-            player = try AVAudioPlayer(data: soundData(selection))
+            player = try AVAudioPlayer(data: Self.soundData(selection))
             if player?.play() != true {
                 NSLog("Unable to play update sound")
             }
