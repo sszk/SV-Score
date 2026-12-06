@@ -45,6 +45,7 @@ struct Preferences: View {
                     Text("Medium Tone").tag(1)
                     Text("Low Tone").tag(2)
                 }
+                .pickerStyle(.inline)
                 #endif
                 Button("Preview Sound") { UpdateSound.play(preview: true) }
                 #if os(iOS)
