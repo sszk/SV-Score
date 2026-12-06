@@ -7,7 +7,7 @@ import AVFoundation
 struct UpdateSound {
     static let systemSounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
 
-    static func play() {
+    static func play(preview: Bool = false) {
         let name = UserDefaults.standard.string(forKey: "macUpdateSound") ?? "Glass"
         guard let sound = NSSound(named: name) else {
             NSLog("Unable to find system sound: %@", name)
@@ -28,10 +28,10 @@ enum UpdateSound {
         return thread
     }()
 
-    static func play() {
+    static func play(preview: Bool = false) {
         let settings: [String: Any] = [
             "selection": UserDefaults.standard.integer(forKey: "updateSound"),
-            "soundInSilentMode": UserDefaults.standard.bool(forKey: "soundInSilentMode")
+            "soundInSilentMode": preview || UserDefaults.standard.bool(forKey: "soundInSilentMode")
         ]
         worker.perform(#selector(SoundWorker.play(_:)), on: playbackThread, with: settings, waitUntilDone: false)
     }

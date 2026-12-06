@@ -46,7 +46,7 @@ struct Preferences: View {
                     Text("Low Tone").tag(2)
                 }
                 #endif
-                Button("Preview Sound") { UpdateSound.play() }
+                Button("Preview Sound") { UpdateSound.play(preview: true) }
                 #if os(iOS)
                 Toggle("Play in Silent Mode", isOn: $soundInSilentMode)
                 #endif
