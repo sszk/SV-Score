@@ -3,33 +3,50 @@ import UserNotifications
 import AVFoundation
 
 enum UpdateSound {
-    private static let playbackQueue = DispatchQueue(label: "UpdateSound.playback")
-    private static var player: AVAudioPlayer?
+    private static let worker = SoundWorker()
+    private static let playbackThread: Thread = {
+        let thread = Thread(target: worker, selector: #selector(SoundWorker.run), object: nil)
+        thread.name = "UpdateSound.playback"
+        thread.start()
+        return thread
+    }()
 
     static func play() {
-        let selection = UserDefaults.standard.integer(forKey: "updateSound")
-        #if os(iOS)
-        let soundInSilentMode = UserDefaults.standard.bool(forKey: "soundInSilentMode")
-        #endif
-        playbackQueue.async {
-            #if os(iOS)
-            do {
-                let session = AVAudioSession.sharedInstance()
-                if soundInSilentMode {
-                    try session.setCategory(.playback, options: .mixWithOthers)
-                } else {
-                    try session.setCategory(.ambient)
-                }
-            } catch {
-                NSLog("Unable to configure audio session: %@", error.localizedDescription)
-                return
-            }
-            #endif
-            playSound(selection)
-        }
+        let settings: [String: Any] = [
+            "selection": UserDefaults.standard.integer(forKey: "updateSound"),
+            "soundInSilentMode": UserDefaults.standard.bool(forKey: "soundInSilentMode")
+        ]
+        worker.perform(#selector(SoundWorker.play(_:)), on: playbackThread, with: settings, waitUntilDone: false)
+    }
+}
+
+private final class SoundWorker: NSObject {
+    private var player: AVAudioPlayer?
+
+    @objc func run() {
+        let runLoop = RunLoop.current
+        runLoop.add(Timer(timeInterval: 3600, repeats: true) { _ in }, forMode: .default)
+        runLoop.run()
     }
 
-    private static func playSound(_ selection: Int) {
+    @objc func play(_ settings: [String: Any]) {
+        #if os(iOS)
+        do {
+            let session = AVAudioSession.sharedInstance()
+            if settings["soundInSilentMode"] as? Bool == true {
+                try session.setCategory(.playback, options: .mixWithOthers)
+            } else {
+                try session.setCategory(.ambient)
+            }
+        } catch {
+            NSLog("Unable to configure audio session: %@", error.localizedDescription)
+            return
+        }
+        #endif
+        playSound(settings["selection"] as? Int ?? 0)
+    }
+
+    private func playSound(_ selection: Int) {
         do {
             player = try AVAudioPlayer(data: soundData(selection))
             if player?.play() != true {
