@@ -15,14 +15,19 @@ enum UpdateSound {
             } else {
                 try session.setCategory(.ambient)
             }
+            try session.setActive(true)
         } catch {
+            NSLog("Unable to activate audio session: %@", error.localizedDescription)
             return
         }
         #endif
         do {
             player = try AVAudioPlayer(data: soundData(UserDefaults.standard.integer(forKey: "updateSound")))
-            player?.play()
+            if player?.play() != true {
+                NSLog("Unable to play update sound")
+            }
         } catch {
+            NSLog("Unable to prepare update sound: %@", error.localizedDescription)
             player = nil
         }
     }
