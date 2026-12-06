@@ -51,3 +51,70 @@ struct TeamLogo: View {
         }
     }
 }
+
+private struct RallyCell: View {
+    let number: Int?
+    let color: Color
+
+    var body: some View {
+        Text(number.map(String.init) ?? "")
+            .font(.callout.bold().monospacedDigit())
+            .frame(width: 32, height: 28)
+            .background(number == nil ? Color.secondary.opacity(0.06) : color.opacity(0.23),
+                        in: RoundedRectangle(cornerRadius: 5))
+    }
+}
+
+struct RallyHistory: View {
+    let match: Match
+    @State private var selectedSet: Int?
+
+    var body: some View {
+        let sets = Set(match.plays.map(\.set)).sorted()
+        if let latest = sets.last {
+            let set = selectedSet.flatMap { sets.contains($0) ? $0 : nil } ?? latest
+            let rallies = match.rallies(in: set)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("SCORING ORDER").font(.caption.bold()).foregroundStyle(.secondary)
+                    Spacer()
+                    Picker("Set", selection: Binding(get: { set }, set: { selectedSet = $0 == latest ? nil : $0 })) {
+                        ForEach(sets, id: \.self) { Text("Set \($0)").tag($0) }
+                    }.labelsHidden().pickerStyle(.menu)
+                }
+                if rallies.isEmpty {
+                    Text("No points recorded").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(match.home.name).frame(height: 28)
+                            Text(match.away.name).frame(height: 28)
+                        }.font(.caption.bold()).lineLimit(1).frame(maxWidth: 90, alignment: .leading)
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 3) {
+                                ForEach(rallies.indices, id: \.self) { index in
+                                    column(rallies[index])
+                                }
+                            }
+                        }.defaultScrollAnchor(.trailing).id(set)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func column(_ rally: Rally) -> some View {
+        switch rally {
+        case .gap:
+            Text("…").frame(width: 32, height: 59).accessibilityLabel("Scoring order unavailable")
+        case .home(let number), .away(let number):
+            let home = rally == .home(number)
+            VStack(spacing: 3) {
+                RallyCell(number: home ? number : nil, color: .blue)
+                RallyCell(number: home ? nil : number, color: .orange)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(home ? match.home.name : match.away.name), \(number)")
+        }
+    }
+}

@@ -47,8 +47,34 @@ public struct Match: Equatable, Identifiable {
 }
 
 public struct Play: Equatable, Identifiable {
-    public let id, team, action, player, score: String
+    public let id, team, action, player: String
+    public let points: Pair?
+    public var score: String { points?.display ?? "" }
     public let set: Int
+}
+
+public enum Rally: Equatable {
+    case home(Int), away(Int), gap
+}
+
+extension Match {
+    public func rallies(in set: Int) -> [Rally] {
+        var home = 0, away = 0
+        var rallies: [Rally] = []
+        for play in plays.reversed() where play.set == set {
+            guard let points = play.points else { continue }
+            let change = (points.home - home, points.away - away)
+            switch change {
+            case (0, 0): continue
+            case (1, 0): rallies.append(.home(points.home))
+            case (0, 1): rallies.append(.away(points.away))
+            default: rallies.append(.gap)
+            }
+            home = points.home
+            away = points.away
+        }
+        return rallies
+    }
 }
 
 public enum Site {

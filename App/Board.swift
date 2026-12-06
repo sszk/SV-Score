@@ -35,6 +35,7 @@ struct Board: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         Score(match: match)
+                        RallyHistory(match: match).id(match.id)
                         if lastPlay { History(plays: match.plays).id(match.id) }
                     }.frame(maxWidth: .infinity)
                 }

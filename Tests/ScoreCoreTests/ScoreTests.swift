@@ -90,3 +90,17 @@ extension ScoreTests {
         await fulfillment(of: [done], timeout: 2)
     }
 }
+
+extension ScoreTests {
+    func testRalliesFollowScoreChangesWithinEachSet() throws {
+        var match = try read("live", [1, 0], [])
+        let scores = [(1, "1-0"), (1, "2-0"), (1, "2-0"), (1, "2-1"), (1, "2-2"),
+                      (1, "3-2"), (2, "0-1"), (2, ""), (2, "1-2"), (2, "2-2")]
+        match.plays = scores.enumerated().reversed().map { index, entry in
+            Play(id: String(index), team: "", action: "", player: "",
+                 points: Pair(entry.1.components(separatedBy: "-")), set: entry.0)
+        }
+        XCTAssertEqual(match.rallies(in: 1), [.home(1), .home(2), .away(1), .away(2), .home(3)])
+        XCTAssertEqual(match.rallies(in: 2), [.away(1), .gap, .home(2)])
+    }
+}

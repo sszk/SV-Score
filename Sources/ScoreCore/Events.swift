@@ -12,7 +12,7 @@ extension Parser {
                 let team = try row.select(".heading .team p").first()
                 let name = team?.ownText() ?? ""
                 let kind = try team?.field("span") ?? ""
-                let score = try Pair(row.values(".heading .score .field > *"))?.display ?? ""
+                let points = try Pair(row.values(".heading .score .field > *"))
                 let player = try row.select(".info .player span").first()
                 var action = try player?.field("em") ?? ""
                 var person = player?.ownText() ?? ""
@@ -21,7 +21,7 @@ extension Parser {
                     person = try row.values(".body li span").joined(separator: " / ")
                 }
                 if !action.isEmpty {
-                    result.append(Play(id: "\(number)-\(rowIndex)", team: name, action: action, player: person, score: score, set: number))
+                    result.append(Play(id: "\(number)-\(rowIndex)", team: name, action: action, player: person, points: points, set: number))
                 }
             }
         }
