@@ -5,9 +5,23 @@ import AVFoundation
 @MainActor
 enum UpdateSound {
     private static var player: AVAudioPlayer?
+    #if os(iOS)
+    private static var playbackTask: Task<Void, Never>?
+    #endif
 
     static func play() {
         #if os(iOS)
+        playbackTask?.cancel()
+        playbackTask = Task {
+            await playOnIOS()
+        }
+        #else
+        playSound()
+        #endif
+    }
+
+    #if os(iOS)
+    private static func playOnIOS() async {
         do {
             let session = AVAudioSession.sharedInstance()
             if UserDefaults.standard.bool(forKey: "soundInSilentMode") {
@@ -15,12 +29,26 @@ enum UpdateSound {
             } else {
                 try session.setCategory(.ambient)
             }
-            try session.setActive(true)
+            if #available(iOS 27.0, *) {
+                guard try await session.activate() else {
+                    NSLog("Unable to activate audio session")
+                    return
+                }
+            } else {
+                try await Task.detached {
+                    try AVAudioSession.sharedInstance().setActive(true)
+                }.value
+            }
         } catch {
             NSLog("Unable to activate audio session: %@", error.localizedDescription)
             return
         }
-        #endif
+        guard !Task.isCancelled else { return }
+        playSound()
+    }
+    #endif
+
+    private static func playSound() {
         do {
             player = try AVAudioPlayer(data: soundData(UserDefaults.standard.integer(forKey: "updateSound")))
             if player?.play() != true {
