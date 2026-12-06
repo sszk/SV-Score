@@ -2,6 +2,23 @@ import SwiftUI
 import UserNotifications
 import AVFoundation
 
+#if os(macOS)
+@MainActor
+struct UpdateSound {
+    static let systemSounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
+
+    static func play() {
+        let name = UserDefaults.standard.string(forKey: "macUpdateSound") ?? "Glass"
+        guard let sound = NSSound(named: name) else {
+            NSLog("Unable to find system sound: %@", name)
+            return
+        }
+        if !sound.play() {
+            NSLog("Unable to play system sound: %@", name)
+        }
+    }
+}
+#else
 enum UpdateSound {
     private static let worker = SoundWorker()
     private static let playbackThread: Thread = {
@@ -86,6 +103,7 @@ private final class SoundWorker: NSObject {
         return data
     }
 }
+#endif
 
 import ScoreCore
 

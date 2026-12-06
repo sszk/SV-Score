@@ -7,7 +7,11 @@ struct Preferences: View {
     @AppStorage("logos") var logos = true
     @AppStorage("lastPlay") var lastPlay = true
     @AppStorage("menuBar") var menuBar = true
+    #if os(macOS)
+    @AppStorage("macUpdateSound") private var macUpdateSound = "Glass"
+    #else
     @AppStorage("updateSound") private var updateSound = 0
+    #endif
     #if os(iOS)
     @AppStorage("soundInSilentMode") private var soundInSilentMode = false
     #endif
@@ -29,11 +33,19 @@ struct Preferences: View {
                 }.onChange(of: store.minimum) { store.settingsChanged() }
             }
             Section("Update Sound") {
-                Picker("Sound", selection: $updateSound) {
-                    Text("Chime").tag(0)
-                    Text("Bell").tag(1)
-                    Text("Pop").tag(2)
+                #if os(macOS)
+                Picker("Sound", selection: $macUpdateSound) {
+                    ForEach(UpdateSound.systemSounds, id: \.self) { name in
+                        Text(verbatim: name).tag(name)
+                    }
                 }
+                #else
+                Picker("Sound", selection: $updateSound) {
+                    Text("High Tone").tag(0)
+                    Text("Medium Tone").tag(1)
+                    Text("Low Tone").tag(2)
+                }
+                #endif
                 Button("Preview Sound") { UpdateSound.play() }
                 #if os(iOS)
                 Toggle("Play in Silent Mode", isOn: $soundInSilentMode)
