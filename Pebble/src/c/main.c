@@ -200,11 +200,11 @@ static void inbox_dropped(AppMessageResult reason, void *ctx) { if(!s_have_score
 static void tick(void *ctx) { if(!s_list_mode)send_request(false);s_refresh_timer=app_timer_register(30000,tick,NULL); }
 static void load(Window *window) {
   Layer *root=window_get_root_layer(window); GRect b=layer_get_bounds(root); bool round=b.size.w>220;
-  int top=round?24:4;
+  int top=round?20:4;
   #define LINE(y,h) ({ int d1=abs((y)-130),d2=abs((y)+(h)-130),d=d1>d2?d1:d2; int w=(int)(2.0*sqrt(130.0*130.0-d*d))-16; if(w<80)w=80; GRect((b.size.w-w)/2,(y),w,(h)); })
   GRect status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
   s_round_layout=round;
-  if(round){status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,22);rows_frame=LINE(top+112,76);updated_frame=LINE(top+194,20);
+  if(round){status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,32);rows_frame=LINE(top+123,72);updated_frame=LINE(top+198,20);
 #if defined(PBL_PLATFORM_GABBRO)
     s_home_logo_layer=bitmap_layer_create(GRect(4,94,72,72));s_away_logo_layer=bitmap_layer_create(GRect(184,94,72,72));
     bitmap_layer_set_compositing_mode(s_home_logo_layer,GCompOpSet);bitmap_layer_set_compositing_mode(s_away_logo_layer,GCompOpSet);
@@ -215,7 +215,7 @@ static void load(Window *window) {
   text_layer(&s_status,status_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
-  text_layer(&s_sets,sets_frame,FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
+  text_layer(&s_sets,sets_frame,round?FONT_KEY_GOTHIC_28_BOLD:FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   s_score_rows_frame=rows_frame;text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
   text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
