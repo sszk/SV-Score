@@ -13,4 +13,7 @@ assert.throws(()=>P.parseDetail('<html>changed</html>','1'));
 const schedule=`<div class="overview"><section><div class="schedule"><div class="swiper-slide link"><a href="/match/sv/women/">Schedule</a></div><div class="swiper-slide"><strong><em>12.31</em></strong></div><div class="swiper-slide"><strong><em>01.03</em></strong></div><div class="swiper-slide"><div class="field"><a href="/match/detail/42/"><p>12:05</p><div class="match"><ul><li><b><img src="/files/team/himeji/emblem.png">姫路</b></li><li><b>A</b></li></ul></div></a></div></div></div></section></div>`;
 const upcoming=P.parseUpcoming(schedule,['himeji'],Date.UTC(2026,11,31,14,59));
 assert.strictEqual(upcoming.id,'42');assert.strictEqual(upcoming.home.id,'himeji');assert.strictEqual(upcoming.time,'12:05');assert.strictEqual(upcoming.start,Date.UTC(2027,0,3,3,5));
+const todaySchedule=schedule.replace('12.31','12.18').replace('01.03','12.18');
+const laterToday=P.parseUpcoming(todaySchedule,['himeji'],Date.UTC(2026,11,18,14,0));
+assert.strictEqual(laterToday.id,'42');assert.strictEqual(laterToday.start,Date.UTC(2026,11,18,3,5));
 console.log('Pebble parser checks passed');

@@ -57,7 +57,7 @@ function parseUpcoming(html,favorites,now){
       var anchors=all(slides[di],'a'),anchor=null,id=null;
       for(var ai=0;ai<anchors.length;ai++){var href=attr(anchors[ai],'href'),found=href.match(/^\/match\/detail\/([0-9]{1,12})\/?$/);if(found){anchor=anchors[ai];id=found[1];break;}}
       if(!anchor)continue;var timeNode=first(anchor,'p'),time=timeNode?textOf(timeNode):'',tm=time.match(/^([0-9]{1,2}):([0-9]{2})$/);if(!tm)continue;
-      var start=Date.UTC(day.year,day.month-1,day.day,parseInt(tm[1],10)-9,parseInt(tm[2],10));if(start<=now)continue;
+      var start=Date.UTC(day.year,day.month-1,day.day,parseInt(tm[1],10)-9,parseInt(tm[2],10)),today=new Date(now+9*3600000);if(start<=now&&(day.year!==today.getUTCFullYear()||day.month!==today.getUTCMonth()+1||day.day!==today.getUTCDate()))continue;
       var list=first(anchor,null,'match'),sides=list?all(list,'li'):[];if(sides.length!==2)continue;
       var home=teamFromNode(sides[0]),away=teamFromNode(sides[1]),rank=-1;
       for(var fi=0;fi<favorites.length;fi++)if(home.id===favorites[fi]||away.id===favorites[fi]){rank=fi;break;}
