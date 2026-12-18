@@ -42,7 +42,7 @@ function parseDetail(html,id){
   var date=first(board,null,'date'),pre=date?first(date,'b'):null;
   return {id:id,home:team(home),away:team(away),status:status,sets:sets,points:points,active:active,start:pre?textOf(pre):''};
 }
-function parseUpcoming(html,favorites,now){
+function parseUpcoming(html,favorites,now,returnAll){
   var doc=parseHTML(html),overviews=all(doc,null,'overview'),matches=[],foundSchedule=false;
   if(!overviews.length)throw new Error('Upcoming schedule structure');
   for(var oi=0;oi<overviews.length;oi++)for(var si=0;si<all(overviews[oi],'section').length;si++){
@@ -67,7 +67,7 @@ function parseUpcoming(html,favorites,now){
     }
   }
   if(!foundSchedule)throw new Error('Upcoming schedule structure');
-  matches.sort(function(a,b){return a.start-b.start||a.rank-b.rank;});return matches[0]||null;
+  matches.sort(function(a,b){return a.start-b.start||a.rank-b.rank;});return returnAll?matches:matches[0]||null;
 }
 function teamFromNode(n){var b=first(n,'b'),name=b?textOf(b):textOf(n),img=first(n,'img'),src=attr(img,'src'),match=src.match(/\/team\/([^/]+)\//);return {id:match?match[1]:name,name:name};}
 module.exports.SVParser={parseHTML:parseHTML,textOf:textOf,all:all,first:first,children:children,hasClass:hasClass,attr:attr,parseDetail:parseDetail,parseUpcoming:parseUpcoming};
