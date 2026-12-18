@@ -47,6 +47,8 @@ static bool s_list_mode = false;
 static char s_match_ids[6][16], s_match_names[6][28];
 static char s_saved_status[24], s_saved_rows[92];
 static uint8_t s_match_count = 0, s_match_cursor = 0;
+static bool s_round_layout = false;
+static GRect s_score_rows_frame;
 
 static void text_layer(TextLayer **layer, GRect frame, const char *font, GTextAlignment align) {
   *layer = text_layer_create(frame); text_layer_set_background_color(*layer, GColorClear);
@@ -86,12 +88,30 @@ static void send_request(bool manual) {
   app_message_outbox_send(); strcpy(s_status_text, "Updating..."); draw();
 }
 static void redraw_list(void) {
+  layer_set_hidden(text_layer_get_layer(s_teams),true);layer_set_hidden(text_layer_get_layer(s_score),true);
+  layer_set_hidden(text_layer_get_layer(s_sets),true);layer_set_hidden(text_layer_get_layer(s_updated),true);
+#if defined(PBL_PLATFORM_GABBRO)
+  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),true);
+  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);
+#endif
+  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  Layer *root=window_get_root_layer(s_window);GRect bounds=layer_get_bounds(root);
+  layer_set_frame(text_layer_get_layer(s_rows),s_round_layout?GRect(22,58,bounds.size.w-44,156):GRect(8,38,bounds.size.w-16,bounds.size.h-48));
   s_rows_text[0]=0;
   if(!s_match_count)strcpy(s_rows_text,"No matches today");
   for(uint8_t i=0;i<s_match_count;i++) { size_t n=strlen(s_rows_text); snprintf(s_rows_text+n,sizeof(s_rows_text)-n,"%s%s\n",i==s_match_cursor?"> ":"  ",s_match_names[i]); }
   strcpy(s_status_text,"Today matches"); draw();
 }
-static void restore_score_view(void) { strcpy(s_status_text,s_saved_status);strcpy(s_rows_text,s_saved_rows);draw(); }
+static void restore_score_view(void) {
+  layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),false);
+  layer_set_hidden(text_layer_get_layer(s_sets),false);layer_set_hidden(text_layer_get_layer(s_updated),false);
+#if defined(PBL_PLATFORM_GABBRO)
+  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);
+  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),false);
+#endif
+  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));layer_set_frame(text_layer_get_layer(s_rows),s_score_rows_frame);
+  strcpy(s_status_text,s_saved_status);strcpy(s_rows_text,s_saved_rows);draw();
+}
 static void move_cursor(int delta) { if(!s_match_count)return; s_match_cursor=(s_match_cursor+s_match_count+delta)%s_match_count; redraw_list(); }
 static void back_click(ClickRecognizerRef r, void *ctx) { if(s_list_mode){++s_request;s_list_mode=false;restore_score_view();}else window_stack_pop(true); }
 static void move_match(int delta) { DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK)return;dict_write_uint8(iter,K_TYPE,MSG_MOVE);dict_write_uint32(iter,K_REQUEST_ID,++s_request);dict_write_int8(iter,K_SELECT,delta);dict_write_end(iter);app_message_outbox_send();strcpy(s_status_text,"Selecting match...");draw(); }
@@ -149,13 +169,19 @@ static void receive(DictionaryIterator *iter, void *ctx) {
     uint16_t home_points=(uint16_t)h[best]->value->int32, away_points=(uint16_t)a[best]->value->int32;
     snprintf(s_score_text,sizeof(s_score_text),"%u : %u",(unsigned)home_points,(unsigned)away_points);
   } else strcpy(s_score_text,"-- : --");
-  char rows[92]=""; size_t used=0;
-  for(int i=0;i<5;i++) if(h[i]&&a[i]&&h[i]->value->int32>=0&&a[i]->value->int32>=0) {
-    int n=snprintf(rows+used,sizeof(rows)-used,"S%d %d-%d%s",i+1,(int)h[i]->value->int32,(int)a[i]->value->int32,i==best&&current?" *":"");
-    if(n>0)used+=n;
-    if(i<4&&used<sizeof(rows)-1) rows[used++]='\n';
+  char rows[92]="",home_row[40]="H",away_row[40]="A";size_t home_used=1,away_used=1;
+  bool has_points=false;
+  for(int i=0;i<5;i++) {
+    char hs[8],as[8];bool valid=h[i]&&a[i]&&h[i]->value->int32>=0&&a[i]->value->int32>=0;
+    if(valid){snprintf(hs,sizeof(hs),"%d",(int)h[i]->value->int32);snprintf(as,sizeof(as),"%d",(int)a[i]->value->int32);has_points=true;}
+    else {strcpy(hs,"-");strcpy(as,"-");}
+    int hn=snprintf(home_row+home_used,sizeof(home_row)-home_used,"%s%s",i?"  ":" ",hs);
+    int an=snprintf(away_row+away_used,sizeof(away_row)-away_used,"%s%s",i?"  ":" ",as);
+    if(hn>0)home_used+=(size_t)hn;
+    if(an>0)away_used+=(size_t)an;
   }
-  if(!used) snprintf(rows,sizeof(rows),"%s",scheduled&&start?start->value->cstring:"No set scores");
+  if(has_points)snprintf(rows,sizeof(rows),"%s\n%s",home_row,away_row);
+  else snprintf(rows,sizeof(rows),"%s",scheduled&&start?start->value->cstring:"No set scores");
   snprintf(s_rows_text,sizeof(s_rows_text),"%s",rows);
   snprintf(s_updated_text,sizeof(s_updated_text),"Updated %s",upd?upd->value->cstring:"--:--"); s_have_score=true; draw();
 }
@@ -167,6 +193,7 @@ static void load(Window *window) {
   int top=round?24:4;
   #define LINE(y,h) ({ int d1=abs((y)-130),d2=abs((y)+(h)-130),d=d1>d2?d1:d2; int w=(int)(2.0*sqrt(130.0*130.0-d*d))-16; if(w<80)w=80; GRect((b.size.w-w)/2,(y),w,(h)); })
   GRect status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
+  s_round_layout=round;
   if(round){status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,22);rows_frame=LINE(top+112,76);updated_frame=LINE(top+194,20);
 #if defined(PBL_PLATFORM_GABBRO)
     s_home_logo_layer=bitmap_layer_create(GRect(4,94,72,72));s_away_logo_layer=bitmap_layer_create(GRect(184,94,72,72));
@@ -180,6 +207,7 @@ static void load(Window *window) {
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
   text_layer(&s_sets,sets_frame,FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
+  s_score_rows_frame=rows_frame;text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
   text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   #undef LINE
   draw();
