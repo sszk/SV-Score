@@ -28,9 +28,15 @@
 #define K_VIBRATE MESSAGE_KEY_VIBRATE
 #define K_ACTIVE_SET MESSAGE_KEY_ACTIVE_SET
 #define K_START MESSAGE_KEY_START
+#define K_HOME_ID MESSAGE_KEY_HOME_ID
+#define K_AWAY_ID MESSAGE_KEY_AWAY_ID
 enum { MSG_REFRESH = 1, MSG_SCORE = 2, MSG_ERROR = 3, MSG_LIST = 4, MSG_SELECT = 5, MSG_MOVE = 6 };
 static Window *s_window;
 static TextLayer *s_status, *s_teams, *s_score, *s_sets, *s_rows, *s_updated;
+#if defined(PBL_PLATFORM_GABBRO)
+static BitmapLayer *s_home_logo_layer, *s_away_logo_layer;
+static GBitmap *s_home_logo, *s_away_logo;
+#endif
 static char s_status_text[24] = "Connecting...", s_teams_text[28] = "SV LEAGUE",
   s_score_text[18] = "-- : --", s_sets_text[12] = "-   -",
   s_rows_text[92] = "No score yet", s_updated_text[24] = "Waiting for phone";
@@ -52,6 +58,26 @@ static void draw(void) {
   text_layer_set_text(s_score, s_score_text); text_layer_set_text(s_sets, s_sets_text);
   text_layer_set_text(s_rows, s_rows_text); text_layer_set_text(s_updated, s_updated_text);
 }
+#if defined(PBL_PLATFORM_GABBRO)
+static uint32_t logo_resource(const char *team) {
+  if (!team) return 0;
+#define LOGO(id) if (strcmp(team, #id) == 0) return RESOURCE_ID_LOGO_##id
+  LOGO(AAICHI); LOGO(AGEO); LOGO(ARANMARE); LOGO(ASTEMO); LOGO(DENSO);
+  LOGO(FKAGOSHIMA); LOGO(GUNMA); LOGO(HIMEJI); LOGO(HIROSHIMA);
+  LOGO(HOKKAIDOYS); LOGO(MATSUMOTOTD); LOGO(NEC); LOGO(OKAYAMA);
+  LOGO(OSAKA); LOGO(OSAKAB); LOGO(PFU); LOGO(SAGAHM); LOGO(SAKAI);
+  LOGO(STINGSAICHI); LOGO(SUNTORY); LOGO(TOKYOGB); LOGO(TORAYSHIGA);
+  LOGO(TRSHIZUOKA); LOGO(TOYAMA); LOGO(VOREAS); LOGO(WDNAGOYA);
+#undef LOGO
+  if (strcmp(team, "AICHI") == 0) return RESOURCE_ID_LOGO_AAICHI;
+  return 0;
+}
+static void set_logo(BitmapLayer *layer, GBitmap **current, const char *team) {
+  uint32_t resource = logo_resource(team);
+  if (*current) { bitmap_layer_set_bitmap(layer, NULL); gbitmap_destroy(*current); *current = NULL; }
+  if (resource) { *current = gbitmap_create_with_resource(resource); bitmap_layer_set_bitmap(layer, *current); }
+}
+#endif
 static void send_request(bool manual) {
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) != APP_MSG_OK) return;
@@ -107,6 +133,11 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   Tuple *sh=dict_find(iter,K_SETS_HOME), *sa=dict_find(iter,K_SETS_AWAY), *active=dict_find(iter,K_ACTIVE_SET);
   Tuple *upd=dict_find(iter,K_UPDATED), *start=dict_find(iter,K_START);
   if (home) snprintf(s_teams_text,sizeof(s_teams_text),"%.11s  %.11s",home->value->cstring,away?away->value->cstring:"?");
+#if defined(PBL_PLATFORM_GABBRO)
+  Tuple *home_id=dict_find(iter,K_HOME_ID), *away_id=dict_find(iter,K_AWAY_ID);
+  set_logo(s_home_logo_layer,&s_home_logo,home_id?home_id->value->cstring:NULL);
+  set_logo(s_away_logo_layer,&s_away_logo,away_id?away_id->value->cstring:NULL);
+#endif
   snprintf(s_status_text,sizeof(s_status_text),"%s%s",status?status->value->cstring:"Unknown",active&&active->value->uint8?"  SET":"");
   snprintf(s_sets_text,sizeof(s_sets_text),"%u   %u",sh?sh->value->uint8:0,sa?sa->value->uint8:0);
   Tuple *h[5]={dict_find(iter,K_P1H),dict_find(iter,K_P2H),dict_find(iter,K_P3H),dict_find(iter,K_P4H),dict_find(iter,K_P5H)};
@@ -136,7 +167,13 @@ static void load(Window *window) {
   int top=round?24:4;
   #define LINE(y,h) ({ int d1=abs((y)-130),d2=abs((y)+(h)-130),d=d1>d2?d1:d2; int w=(int)(2.0*sqrt(130.0*130.0-d*d))-16; if(w<80)w=80; GRect((b.size.w-w)/2,(y),w,(h)); })
   GRect status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
-  if(round){status_frame=LINE(top,21);teams_frame=LINE(top+21,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,22);rows_frame=LINE(top+112,76);updated_frame=LINE(top+194,20);}
+  if(round){status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,22);rows_frame=LINE(top+112,76);updated_frame=LINE(top+194,20);
+#if defined(PBL_PLATFORM_GABBRO)
+    s_home_logo_layer=bitmap_layer_create(GRect(32,top+20,24,24));s_away_logo_layer=bitmap_layer_create(GRect(204,top+20,24,24));
+    bitmap_layer_set_compositing_mode(s_home_logo_layer,GCompOpSet);bitmap_layer_set_compositing_mode(s_away_logo_layer,GCompOpSet);
+    layer_add_child(root,bitmap_layer_get_layer(s_home_logo_layer));layer_add_child(root,bitmap_layer_get_layer(s_away_logo_layer));
+#endif
+  }
   else {int w=b.size.w-12,l=6;status_frame=GRect(l,top,w,21);teams_frame=GRect(l,top+21,w,22);score_frame=GRect(l,top+42,w,49);sets_frame=GRect(l,top+91,w,22);rows_frame=GRect(l,top+112,w,76);updated_frame=GRect(l,top+190,w,20);}
   text_layer(&s_status,status_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
@@ -148,6 +185,12 @@ static void load(Window *window) {
   draw();
 }
 static void unload(Window *window) {
+#if defined(PBL_PLATFORM_GABBRO)
+  if(s_home_logo)gbitmap_destroy(s_home_logo);
+  if(s_away_logo)gbitmap_destroy(s_away_logo);
+  if(s_home_logo_layer)bitmap_layer_destroy(s_home_logo_layer);
+  if(s_away_logo_layer)bitmap_layer_destroy(s_away_logo_layer);
+#endif
   text_layer_destroy(s_status); text_layer_destroy(s_teams); text_layer_destroy(s_score);
   text_layer_destroy(s_sets); text_layer_destroy(s_rows); text_layer_destroy(s_updated);
 }
