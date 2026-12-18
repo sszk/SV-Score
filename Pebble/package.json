@@ -1,7 +1,7 @@
 {
   "name": "sv-score-pebble",
   "author": "SV Score",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "private": true,
   "keywords": ["pebble-app"],
   "dependencies": {},

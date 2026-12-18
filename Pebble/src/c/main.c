@@ -49,6 +49,8 @@ static char s_saved_status[24], s_saved_rows[92];
 static uint8_t s_match_count = 0, s_match_cursor = 0;
 static bool s_round_layout = false;
 static GRect s_score_rows_frame;
+static char s_match_home_logos[6][16],s_match_away_logos[6][16];
+static char s_current_home_logo[16],s_current_away_logo[16];
 
 static void text_layer(TextLayer **layer, GRect frame, const char *font, GTextAlignment align) {
   *layer = text_layer_create(frame); text_layer_set_background_color(*layer, GColorClear);
@@ -91,25 +93,31 @@ static void redraw_list(void) {
   layer_set_hidden(text_layer_get_layer(s_teams),true);layer_set_hidden(text_layer_get_layer(s_score),true);
   layer_set_hidden(text_layer_get_layer(s_sets),true);layer_set_hidden(text_layer_get_layer(s_updated),true);
 #if defined(PBL_PLATFORM_GABBRO)
-  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),true);
-  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);
+  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);
+  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),false);
 #endif
-  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
   Layer *root=window_get_root_layer(s_window);GRect bounds=layer_get_bounds(root);
-  layer_set_frame(text_layer_get_layer(s_rows),s_round_layout?GRect(22,58,bounds.size.w-44,156):GRect(8,38,bounds.size.w-16,bounds.size.h-48));
+  layer_set_frame(text_layer_get_layer(s_rows),s_round_layout?GRect(20,58,bounds.size.w-40,80):GRect(8,38,bounds.size.w-16,bounds.size.h-48));
   s_rows_text[0]=0;
   if(!s_match_count)strcpy(s_rows_text,"No matches today");
-  for(uint8_t i=0;i<s_match_count;i++) { size_t n=strlen(s_rows_text); snprintf(s_rows_text+n,sizeof(s_rows_text)-n,"%s%s\n",i==s_match_cursor?"> ":"  ",s_match_names[i]); }
+  uint8_t first=0,limit=s_match_count;
+#if defined(PBL_PLATFORM_GABBRO)
+  if(s_round_layout){first=s_match_cursor>0?s_match_cursor-1:0;if(s_match_count>2&&first>s_match_count-2)first=s_match_count-2;limit=2;
+    if(s_match_count&&s_home_logo_layer&&s_away_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_home_logo_layer),GRect(32,144,72,72));layer_set_frame(bitmap_layer_get_layer(s_away_logo_layer),GRect(156,144,72,72));set_logo(s_home_logo_layer,&s_home_logo,s_match_home_logos[s_match_cursor]);set_logo(s_away_logo_layer,&s_away_logo,s_match_away_logos[s_match_cursor]);}
+    else if(s_home_logo_layer&&s_away_logo_layer){set_logo(s_home_logo_layer,&s_home_logo,"");set_logo(s_away_logo_layer,&s_away_logo,"");layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),true);layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);}}
+#endif
+  for(uint8_t i=first;i<s_match_count&&i<first+limit;i++) { size_t n=strlen(s_rows_text); snprintf(s_rows_text+n,sizeof(s_rows_text)-n,"%s%s\n",i==s_match_cursor?"> ":"  ",s_match_names[i]); }
   strcpy(s_status_text,"Today matches"); draw();
 }
 static void restore_score_view(void) {
   layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),false);
   layer_set_hidden(text_layer_get_layer(s_sets),false);layer_set_hidden(text_layer_get_layer(s_updated),false);
 #if defined(PBL_PLATFORM_GABBRO)
-  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);
-  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),false);
+  if(s_home_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_home_logo_layer),GRect(4,94,72,72));layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);set_logo(s_home_logo_layer,&s_home_logo,s_current_home_logo);}
+  if(s_away_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_away_logo_layer),GRect(184,94,72,72));layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),false);set_logo(s_away_logo_layer,&s_away_logo,s_current_away_logo);}
 #endif
-  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));layer_set_frame(text_layer_get_layer(s_rows),s_score_rows_frame);
+  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));layer_set_frame(text_layer_get_layer(s_rows),s_score_rows_frame);
   strcpy(s_status_text,s_saved_status);strcpy(s_rows_text,s_saved_rows);draw();
 }
 static void move_cursor(int delta) { if(!s_match_count)return; s_match_cursor=(s_match_cursor+s_match_count+delta)%s_match_count; redraw_list(); }
@@ -138,8 +146,8 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   if (req && req->value->uint32 != s_request) return;
   if (t->value->uint8 == MSG_LIST) {
     Tuple *list=dict_find(iter,K_LIST); if(!list)return;
-    char copy[512];snprintf(copy,sizeof(copy),"%s",list->value->cstring);s_match_count=0;char *p=copy;while(*p&&s_match_count<6){char *entry=p;char *end=strchr(p,';');if(end)*end=0;char *sep=strchr(entry,'~');if(!sep)break;*sep++=0;char *name=strchr(sep,'~');if(name)*name++=0;
-      snprintf(s_match_ids[s_match_count],sizeof(s_match_ids[0]),"%.15s",entry);snprintf(s_match_names[s_match_count],sizeof(s_match_names[0]),"%.12s / %.12s",sep,name?name:"");s_match_count++;if(!end)break;p=end+1;}
+    char copy[512];snprintf(copy,sizeof(copy),"%s",list->value->cstring);s_match_count=0;char *p=copy;while(*p&&s_match_count<6){char *entry=p;char *end=strchr(p,';');if(end)*end=0;char *sep=strchr(entry,'~');if(!sep)break;*sep++=0;char *name=strchr(sep,'~');if(name)*name++=0;char *home_logo=name?strchr(name,'~'):NULL;if(home_logo)*home_logo++=0;char *away_logo=home_logo?strchr(home_logo,'~'):NULL;if(away_logo)*away_logo++=0;
+      snprintf(s_match_ids[s_match_count],sizeof(s_match_ids[0]),"%.15s",entry);snprintf(s_match_names[s_match_count],sizeof(s_match_names[0]),"%.7s-%.7s",sep,name?name:"");snprintf(s_match_home_logos[s_match_count],sizeof(s_match_home_logos[0]),"%.15s",home_logo?home_logo:"");snprintf(s_match_away_logos[s_match_count],sizeof(s_match_away_logos[0]),"%.15s",away_logo?away_logo:"");s_match_count++;if(!end)break;p=end+1;}
     s_list_mode=true;s_match_cursor=0;redraw_list();return;
   }
   if (t->value->uint8 == MSG_ERROR) {
@@ -155,8 +163,10 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   if (home) snprintf(s_teams_text,sizeof(s_teams_text),"%.11s  %.11s",home->value->cstring,away?away->value->cstring:"?");
 #if defined(PBL_PLATFORM_GABBRO)
   Tuple *home_id=dict_find(iter,K_HOME_ID), *away_id=dict_find(iter,K_AWAY_ID);
-  set_logo(s_home_logo_layer,&s_home_logo,home_id?home_id->value->cstring:NULL);
-  set_logo(s_away_logo_layer,&s_away_logo,away_id?away_id->value->cstring:NULL);
+  snprintf(s_current_home_logo,sizeof(s_current_home_logo),"%.15s",home_id?home_id->value->cstring:"");
+  snprintf(s_current_away_logo,sizeof(s_current_away_logo),"%.15s",away_id?away_id->value->cstring:"");
+  set_logo(s_home_logo_layer,&s_home_logo,s_current_home_logo);
+  set_logo(s_away_logo_layer,&s_away_logo,s_current_away_logo);
 #endif
   snprintf(s_status_text,sizeof(s_status_text),"%s%s",status?status->value->cstring:"Unknown",active&&active->value->uint8?"  SET":"");
   snprintf(s_sets_text,sizeof(s_sets_text),"%u   %u",sh?sh->value->uint8:0,sa?sa->value->uint8:0);
@@ -207,7 +217,7 @@ static void load(Window *window) {
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
   text_layer(&s_sets,sets_frame,FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
-  s_score_rows_frame=rows_frame;text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  s_score_rows_frame=rows_frame;text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
   text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   #undef LINE
   draw();
