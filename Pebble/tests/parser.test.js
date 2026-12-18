@@ -7,6 +7,9 @@ assert.strictEqual(m.status,'Live');assert.deepStrictEqual(m.sets,[2,1]);assert.
 assert.strictEqual(P.children(P.first(P.parseHTML('<ul><li>a</li><li>b</li></ul>'),'ul'),'li')[0].tag,'li');
 const scheduled=P.parseDetail(html.replace('class="match live"','class="match pre"').replace('<li>18-15</li>','<li></li>'),'37522');
 assert.strictEqual(scheduled.status,'Scheduled');assert.strictEqual(scheduled.active,0);
+const officialPre='<article><div class="heading"><div class="info"><p><em>WOMEN Regular Season</em> 第9節 / GAME2</p></div><div class="match pre"><div class="col home"><span><a href="/team/himeji/"><img src="/files/2026-27/team/himeji/emblem.png"></a></span><b>姫路</b><em>HOME</em></div><div class="col"><div class="date"><em>2026.12.18</em> (金)</div><b>18:35</b></div><div class="col away"><span><a href="/team/gunma/"><img src="/files/2026-27/team/gunma/emblem.png"></a></span><b>群馬</b><em>AWAY</em></div></div></div></article>';
+const officialScheduled=P.parseDetail(officialPre,'37541');
+assert.strictEqual(officialScheduled.status,'Scheduled');assert.deepStrictEqual(officialScheduled.sets,[0,0]);assert.strictEqual(officialScheduled.home.id,'himeji');assert.strictEqual(officialScheduled.away.id,'gunma');
 const finished=P.parseDetail(html.replace('class="match live"','class="match"').replace('<strong>2</strong><strong>1</strong>','<strong>3</strong><strong>2</strong>').replace('<li>18-15</li>','<li>25-22</li><li>15-12</li>'),'37523');
 assert.strictEqual(finished.status,'Finished');assert.strictEqual(finished.points[4][1],12);
 assert.throws(()=>P.parseDetail('<html>changed</html>','1'));

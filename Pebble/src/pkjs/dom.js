@@ -30,9 +30,11 @@ function parseDetail(html,id){
   if(!board)throw new Error('HTML structure');
   var home=first(board,null,'home'),away=first(board,null,'away');if(!home||!away)throw new Error('Teams missing');
   function team(n){var b=first(n,'b'),name=b?textOf(b):textOf(n);var img=first(n,'img');var src=attr(img,'src');var m=src.match(/\/team\/([^/]+)\//);return {id:m?m[1]:name,name:name};}
-  var score=first(board,null,'score');var strong=score?all(score,'strong'):[];if(strong.length<2)throw new Error('Set count missing');
+  var score=first(board,null,'score');var strong=score?all(score,'strong'):[];
   function number(n){var v=textOf(n).replace(/[^0-9]/g,'');return v===''?null:parseInt(v,10);}
-  var sets=[number(strong[0]),number(strong[1])];if(sets[0]===null||sets[1]===null)throw new Error('Set count invalid');
+  if(strong.length===1)throw new Error('Set count invalid');
+  if(!strong.length&&!hasClass(board,'pre'))throw new Error('Set count missing');
+  var sets=strong.length?[number(strong[0]),number(strong[1])]:[0,0];if(sets[0]===null||sets[1]===null)throw new Error('Set count invalid');
   var points=[];var lis=score?all(score,'li'):[];for(i=0;i<lis.length&&i<5;i++){var m=textOf(lis[i]).match(/([0-9]{1,3})\s*[-–]\s*([0-9]{1,3})/);points.push(m?[parseInt(m[1],10),parseInt(m[2],10)]:null);}while(points.length<5)points.push(null);
   var label=textOf(board),status='Unknown';if(label.indexOf('試合終了')>=0||Math.max(sets[0],sets[1])===3)status='Finished';else if(hasClass(board,'live'))status='Live';else if(hasClass(board,'pre'))status='Scheduled';else if(label.indexOf('延期')>=0)status='Postponed';else if(label.indexOf('中止')>=0)status='Cancelled';
   var active=status==='Live'&&points.lastIndexOf(null)!==4?points.lastIndexOf(null)+2:0;
