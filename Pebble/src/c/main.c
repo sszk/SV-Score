@@ -169,7 +169,7 @@ static void load(Window *window) {
   GRect status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
   if(round){status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,22);rows_frame=LINE(top+112,76);updated_frame=LINE(top+194,20);
 #if defined(PBL_PLATFORM_GABBRO)
-    s_home_logo_layer=bitmap_layer_create(GRect(32,top+20,24,24));s_away_logo_layer=bitmap_layer_create(GRect(204,top+20,24,24));
+    s_home_logo_layer=bitmap_layer_create(GRect(4,94,72,72));s_away_logo_layer=bitmap_layer_create(GRect(184,94,72,72));
     bitmap_layer_set_compositing_mode(s_home_logo_layer,GCompOpSet);bitmap_layer_set_compositing_mode(s_away_logo_layer,GCompOpSet);
     layer_add_child(root,bitmap_layer_get_layer(s_home_logo_layer));layer_add_child(root,bitmap_layer_get_layer(s_away_logo_layer));
 #endif
