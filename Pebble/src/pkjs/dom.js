@@ -39,8 +39,14 @@ function parseDetail(html,id){
   var label=textOf(board),status='Unknown';if(label.indexOf('試合終了')>=0||Math.max(sets[0],sets[1])===3)status='Finished';else if(hasClass(board,'live'))status='Live';else if(hasClass(board,'pre'))status='Scheduled';else if(label.indexOf('延期')>=0)status='Postponed';else if(label.indexOf('中止')>=0)status='Cancelled';
   var active=status==='Live'&&points.lastIndexOf(null)!==4?points.lastIndexOf(null)+2:0;
   if(status==='Live'){active=0;for(i=4;i>=0;i--)if(points[i]){active=i+1;break;}if(active!==sets[0]+sets[1]+1)active=0;}
+  var homeTeam=team(home),awayTeam=team(away),serve=0;
+  if(status==='Live'){
+    var liveRoot=null,divs=all(doc,'div');for(i=0;i<divs.length;i++)if(attr(divs[i],'id')==='live-score-v2'){liveRoot=divs[i];break;}
+    var content=liveRoot?first(liveRoot,'div','tab-content'):null,events=content?all(content,'dd'):[];
+    if(events.length){var teamNode=first(events[0],'div','team'),img=teamNode?first(teamNode,'img'):null,src=attr(img,'src'),slug=src.match(/\/team\/([^/]+)\//);if(slug)serve=slug[1]===homeTeam.id?1:slug[1]===awayTeam.id?2:0;}
+  }
   var date=first(board,null,'date'),pre=date?first(date,'b'):null;
-  return {id:id,home:team(home),away:team(away),status:status,sets:sets,points:points,active:active,start:pre?textOf(pre):''};
+  return {id:id,home:homeTeam,away:awayTeam,status:status,sets:sets,points:points,active:active,start:pre?textOf(pre):'',serve:serve};
 }
 function parseUpcoming(html,favorites,now,returnAll){
   var doc=parseHTML(html),overviews=all(doc,null,'overview'),matches=[],foundSchedule=false;

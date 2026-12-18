@@ -1,6 +1,6 @@
 var Parser=require('./dom').SVParser;
 var ROOT='https://www.svleague.jp/';
-var BUILD_VERSION='1.0.38';
+var BUILD_VERSION='1.0.39';
 var defaults={favorites:['himeji'],interval:30,vibrate:true};
 function settings(){try{return JSON.parse(localStorage.getItem('settings'))||defaults;}catch(e){return defaults;}}
 var cfg=settings(), selected=localStorage.getItem('match')||'', scheduleReady=false, request=0, activeRequest=0, lastRequest=0, retryUntil=0, errorDelay=30, blocked=false, xhr=null, lastData=null, lastSchedule=[], seen={}, firstData=true;
@@ -41,7 +41,7 @@ function notify(oldData,newData){if(firstData){firstData=false;return;}if(!cfg.v
  var previous=oldData?oldData.sets[0]+oldData.sets[1]:0, current=newData.sets[0]+newData.sets[1], key=newData.id+':'+current+':'+newData.status;
  if(seen[key])return;if(current>previous&&current>0||newData.status==='Finished'&&oldData&&oldData.status!=='Finished'){seen[key]=true;Pebble.vibrate('short');}}
 function jstTime(){var d=new Date(Date.now()+9*3600000),h=('0'+d.getUTCHours()).slice(-2),m=('0'+d.getUTCMinutes()).slice(-2);return h+':'+m;}
-function pack(match,id){var d={TYPE:2,REQUEST_ID:id,MATCH_ID:match.id,HOME:displayName(match.home),AWAY:displayName(match.away),HOME_ID:match.home.id.toUpperCase(),AWAY_ID:match.away.id.toUpperCase(),STATUS:match.status,SETS_HOME:match.sets[0],SETS_AWAY:match.sets[1],UPDATED:match.updatedAt||jstTime(),ACTIVE_SET:match.active||0,START:match.start||''};
+function pack(match,id){var d={TYPE:2,REQUEST_ID:id,MATCH_ID:match.id,HOME:displayName(match.home),AWAY:displayName(match.away),HOME_ID:match.home.id.toUpperCase(),AWAY_ID:match.away.id.toUpperCase(),SERVE:match.status==='Live'?(match.serve||0):0,STATUS:match.status,SETS_HOME:match.sets[0],SETS_AWAY:match.sets[1],UPDATED:match.updatedAt||jstTime(),ACTIVE_SET:match.active||0,START:match.start||''};
  for(var i=0;i<5;i++){d['P'+(i+1)+'H']=match.points[i]?match.points[i][0]:-1;d['P'+(i+1)+'A']=match.points[i]?match.points[i][1]:-1;}
  return d;}
 function replayLastData(id){if(!lastData)return false;Pebble.sendAppMessage(pack(lastData,id),function(){},function(){});return true;}

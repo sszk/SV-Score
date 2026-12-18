@@ -4,6 +4,8 @@ const html=`<article><div class="heading"><div class="match live"><div class="ho
 const m=P.parseDetail(html,'37521');
 assert.strictEqual(m.id,'37521');assert.strictEqual(m.home.id,'aichi');assert.strictEqual(m.away.id,'himeji');
 assert.strictEqual(m.status,'Live');assert.deepStrictEqual(m.sets,[2,1]);assert.deepStrictEqual(m.points.slice(0,4),[[25,20],[22,25],[25,18],[18,15]]);assert.strictEqual(m.active,4);
+const liveWithServe=html.replace('</article>','</article><div id="live-score-v2"><div class="tab-content"><dl><dd class="away"><div class="team"><img src="/files/2026-27/team/himeji/emblem.png"></div></dd></dl></div></div>');
+assert.strictEqual(P.parseDetail(liveWithServe,'37521').serve,2);
 assert.strictEqual(P.children(P.first(P.parseHTML('<ul><li>a</li><li>b</li></ul>'),'ul'),'li')[0].tag,'li');
 const scheduled=P.parseDetail(html.replace('class="match live"','class="match pre"').replace('<li>18-15</li>','<li></li>'),'37522');
 assert.strictEqual(scheduled.status,'Scheduled');assert.strictEqual(scheduled.active,0);
