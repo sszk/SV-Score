@@ -59,9 +59,9 @@ function parseUpcoming(html,favorites,now){
       if(!anchor)continue;var timeNode=first(anchor,'p'),time=timeNode?textOf(timeNode):'',tm=time.match(/^([0-9]{1,2}):([0-9]{2})$/);if(!tm)continue;
       var start=Date.UTC(day.year,day.month-1,day.day,parseInt(tm[1],10)-9,parseInt(tm[2],10)),today=new Date(now+9*3600000);if(start<=now&&(day.year!==today.getUTCFullYear()||day.month!==today.getUTCMonth()+1||day.day!==today.getUTCDate()))continue;
       var list=first(anchor,null,'match'),sides=list?all(list,'li'):[];if(sides.length!==2)continue;
-      var home=teamFromNode(sides[0]),away=teamFromNode(sides[1]),rank=-1;
+      var home=teamFromNode(sides[0]),away=teamFromNode(sides[1]),rank=-1,sameDay=day.year===today.getUTCFullYear()&&day.month===today.getUTCMonth()+1&&day.day===today.getUTCDate();
       for(var fi=0;fi<favorites.length;fi++)if(home.id===favorites[fi]||away.id===favorites[fi]){rank=fi;break;}
-      if(rank>=0)matches.push({id:id,home:home,away:away,status:'Scheduled',sets:[0,0],points:[null,null,null,null,null],active:0,time:time,start:start,rank:rank});
+      if(rank>=0||sameDay)matches.push({id:id,home:home,away:away,status:'Scheduled',sets:[0,0],points:[null,null,null,null,null],active:0,time:time,start:start,rank:rank>=0?rank:99});
     }
   }
   if(!foundSchedule)throw new Error('Upcoming schedule structure');

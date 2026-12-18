@@ -16,4 +16,6 @@ assert.strictEqual(upcoming.id,'42');assert.strictEqual(upcoming.home.id,'himeji
 const todaySchedule=schedule.replace('12.31','12.18').replace('01.03','12.18');
 const laterToday=P.parseUpcoming(todaySchedule,['himeji'],Date.UTC(2026,11,18,14,0));
 assert.strictEqual(laterToday.id,'42');assert.strictEqual(laterToday.start,Date.UTC(2026,11,18,3,5));
+const todayWithoutFavorite=P.parseUpcoming(todaySchedule,['unknown-team'],Date.UTC(2026,11,18,14,0));
+assert.strictEqual(todayWithoutFavorite.id,'42');
 console.log('Pebble parser checks passed');
