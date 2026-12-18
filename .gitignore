@@ -2,4 +2,6 @@
 .build/
 .swiftpm/
 DerivedData/
+Pebble/build/
+Pebble/.lock-waf_*
 xcuserdata/

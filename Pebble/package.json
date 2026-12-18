@@ -1,0 +1,26 @@
+{
+  "name": "sv-score-pebble",
+  "author": "SV Score",
+  "version": "1.0.0",
+  "private": true,
+  "keywords": ["pebble-app"],
+  "dependencies": {},
+  "pebble": {
+    "displayName": "SV Score",
+    "uuid": "262e387c-f2d1-4ca3-9ef3-53086a522872",
+    "sdkVersion": "3",
+    "manifestVersion": 2,
+    "enableMultiJS": true,
+    "targetPlatforms": ["emery", "gabbro"],
+    "capabilities": ["configurable"],
+    "usesPermissions": [{
+      "name": "Internet",
+      "parameters": { "domains": ["www.svleague.jp"] },
+      "reason": "SV League match schedules and scores are loaded on your phone.",
+      "required": true
+    }],
+    "watchapp": { "watchface": false },
+    "messageKeys": ["TYPE","REQUEST_ID","MATCH_ID","HOME","AWAY","STATUS","SETS_HOME","SETS_AWAY","P1H","P1A","P2H","P2A","P3H","P3A","P4H","P4A","P5H","P5A","UPDATED","ERROR","LIST","SELECT","INTERVAL","VIBRATE","ACTIVE_SET","START"],
+    "resources": { "media": [] }
+  }
+}

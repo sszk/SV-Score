@@ -1,0 +1,16 @@
+const assert=require('assert');
+const P=require('../src/pkjs/dom').SVParser;
+const html=`<article><div class="heading"><div class="match live"><div class="home"><b><img src="/files/team/aichi/emblem.png">A愛知</b></div><div class="away"><b><img src="/files/team/himeji/emblem.png">姫路</b></div><div class="score"><strong>2</strong><strong>1</strong><ul><li>25-20</li><li>22-25</li><li>25-18</li><li>18-15</li></ul></div></div></div></article>`;
+const m=P.parseDetail(html,'37521');
+assert.strictEqual(m.id,'37521');assert.strictEqual(m.home.id,'aichi');assert.strictEqual(m.away.id,'himeji');
+assert.strictEqual(m.status,'Live');assert.deepStrictEqual(m.sets,[2,1]);assert.deepStrictEqual(m.points.slice(0,4),[[25,20],[22,25],[25,18],[18,15]]);assert.strictEqual(m.active,4);
+assert.strictEqual(P.children(P.first(P.parseHTML('<ul><li>a</li><li>b</li></ul>'),'ul'),'li')[0].tag,'li');
+const scheduled=P.parseDetail(html.replace('class="match live"','class="match pre"').replace('<li>18-15</li>','<li></li>'),'37522');
+assert.strictEqual(scheduled.status,'Scheduled');assert.strictEqual(scheduled.active,0);
+const finished=P.parseDetail(html.replace('class="match live"','class="match"').replace('<strong>2</strong><strong>1</strong>','<strong>3</strong><strong>2</strong>').replace('<li>18-15</li>','<li>25-22</li><li>15-12</li>'),'37523');
+assert.strictEqual(finished.status,'Finished');assert.strictEqual(finished.points[4][1],12);
+assert.throws(()=>P.parseDetail('<html>changed</html>','1'));
+const schedule=`<div class="overview"><section><div class="schedule"><div class="swiper-slide link"><a href="/match/sv/women/">Schedule</a></div><div class="swiper-slide"><strong><em>12.31</em></strong></div><div class="swiper-slide"><strong><em>01.03</em></strong></div><div class="swiper-slide"><div class="field"><a href="/match/detail/42/"><p>12:05</p><div class="match"><ul><li><b><img src="/files/team/himeji/emblem.png">姫路</b></li><li><b>A</b></li></ul></div></a></div></div></div></section></div>`;
+const upcoming=P.parseUpcoming(schedule,['himeji'],Date.UTC(2026,11,31,14,59));
+assert.strictEqual(upcoming.id,'42');assert.strictEqual(upcoming.home.id,'himeji');assert.strictEqual(upcoming.time,'12:05');assert.strictEqual(upcoming.start,Date.UTC(2027,0,3,3,5));
+console.log('Pebble parser checks passed');

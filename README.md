@@ -30,6 +30,10 @@ open "DerivedData/Build/Products/Release/SV Score.app"
 
 公式HTMLの変更で取得できなくなる場合があります。速報と公式記録には差が生じることがあります。サーブ権は未取得です。日程ページに開始時刻がない試合は一覧で時刻を省略します。当日に試合がない場合の次回候補は、公式トップに掲載された日程の範囲です。スリープや試合切替で見逃した過去のプレーを通知として再送する機能はありません。[SV.LEAGUE公式サイト](https://www.svleague.jp/)
 
+## Pebble
+
+Pebble Time 2 と Pebble Round 2 向け watchapp は [Pebble/README.md](Pebble/README.md) を参照してください。
+
 ## リビジョン
 
 変更単位で `REVISION` とアプリのビルド番号を進め、[ChangeLog.md](ChangeLog.md) に記録してコミットします。

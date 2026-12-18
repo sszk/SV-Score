@@ -1,5 +1,9 @@
 # ChangeLog
 
+## r21 — 2026-12-18
+
+Pebble Time 2（emery）と Pebble Round 2（gabbro）向けの Pebble watchapp を追加。PebbleKit JSによる日程・選択試合の取得、スコア表示、試合一覧、設定、更新制御、振動通知を実装し、ビルド・操作手順と制限事項を記載。
+
 ## r1 — 2026-11-29
 
 公式HTMLの日程・試合状態・得点・履歴と利用条件を調査。試合IDを受け取る取得クライアント、SwiftSoupパーサーとテストを追加。

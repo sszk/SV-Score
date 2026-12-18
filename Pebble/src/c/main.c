@@ -1,0 +1,162 @@
+#include <pebble.h>
+#include <math.h>
+#include <stdlib.h>
+
+#define K_TYPE MESSAGE_KEY_TYPE
+#define K_REQUEST_ID MESSAGE_KEY_REQUEST_ID
+#define K_MATCH_ID MESSAGE_KEY_MATCH_ID
+#define K_HOME MESSAGE_KEY_HOME
+#define K_AWAY MESSAGE_KEY_AWAY
+#define K_STATUS MESSAGE_KEY_STATUS
+#define K_SETS_HOME MESSAGE_KEY_SETS_HOME
+#define K_SETS_AWAY MESSAGE_KEY_SETS_AWAY
+#define K_P1H MESSAGE_KEY_P1H
+#define K_P1A MESSAGE_KEY_P1A
+#define K_P2H MESSAGE_KEY_P2H
+#define K_P2A MESSAGE_KEY_P2A
+#define K_P3H MESSAGE_KEY_P3H
+#define K_P3A MESSAGE_KEY_P3A
+#define K_P4H MESSAGE_KEY_P4H
+#define K_P4A MESSAGE_KEY_P4A
+#define K_P5H MESSAGE_KEY_P5H
+#define K_P5A MESSAGE_KEY_P5A
+#define K_UPDATED MESSAGE_KEY_UPDATED
+#define K_ERROR MESSAGE_KEY_ERROR
+#define K_LIST MESSAGE_KEY_LIST
+#define K_SELECT MESSAGE_KEY_SELECT
+#define K_INTERVAL MESSAGE_KEY_INTERVAL
+#define K_VIBRATE MESSAGE_KEY_VIBRATE
+#define K_ACTIVE_SET MESSAGE_KEY_ACTIVE_SET
+#define K_START MESSAGE_KEY_START
+enum { MSG_REFRESH = 1, MSG_SCORE = 2, MSG_ERROR = 3, MSG_LIST = 4, MSG_SELECT = 5, MSG_MOVE = 6 };
+static Window *s_window;
+static TextLayer *s_status, *s_teams, *s_score, *s_sets, *s_rows, *s_updated;
+static char s_status_text[24] = "Connecting...", s_teams_text[28] = "SV LEAGUE",
+  s_score_text[18] = "-- : --", s_sets_text[12] = "-   -",
+  s_rows_text[92] = "No score yet", s_updated_text[24] = "Waiting for phone";
+static uint32_t s_request = 0;
+static bool s_have_score = false;
+static AppTimer *s_refresh_timer;
+static bool s_list_mode = false;
+static char s_match_ids[6][16], s_match_names[6][28];
+static char s_saved_status[24], s_saved_rows[92];
+static uint8_t s_match_count = 0, s_match_cursor = 0;
+
+static void text_layer(TextLayer **layer, GRect frame, const char *font, GTextAlignment align) {
+  *layer = text_layer_create(frame); text_layer_set_background_color(*layer, GColorClear);
+  text_layer_set_text_color(*layer, GColorBlack); text_layer_set_font(*layer, fonts_get_system_font(font));
+  text_layer_set_text_alignment(*layer, align); layer_add_child(window_get_root_layer(s_window), text_layer_get_layer(*layer));
+}
+static void draw(void) {
+  text_layer_set_text(s_status, s_status_text); text_layer_set_text(s_teams, s_teams_text);
+  text_layer_set_text(s_score, s_score_text); text_layer_set_text(s_sets, s_sets_text);
+  text_layer_set_text(s_rows, s_rows_text); text_layer_set_text(s_updated, s_updated_text);
+}
+static void send_request(bool manual) {
+  DictionaryIterator *iter;
+  if (app_message_outbox_begin(&iter) != APP_MSG_OK) return;
+  dict_write_uint8(iter, K_TYPE, MSG_REFRESH); dict_write_uint32(iter, K_REQUEST_ID, ++s_request);
+  dict_write_uint8(iter, K_SELECT, manual ? 1 : 0); dict_write_end(iter);
+  app_message_outbox_send(); strcpy(s_status_text, "Updating..."); draw();
+}
+static void redraw_list(void) {
+  s_rows_text[0]=0;
+  if(!s_match_count)strcpy(s_rows_text,"No matches today");
+  for(uint8_t i=0;i<s_match_count;i++) { size_t n=strlen(s_rows_text); snprintf(s_rows_text+n,sizeof(s_rows_text)-n,"%s%s\n",i==s_match_cursor?"> ":"  ",s_match_names[i]); }
+  strcpy(s_status_text,"Today matches"); draw();
+}
+static void restore_score_view(void) { strcpy(s_status_text,s_saved_status);strcpy(s_rows_text,s_saved_rows);draw(); }
+static void move_cursor(int delta) { if(!s_match_count)return; s_match_cursor=(s_match_cursor+s_match_count+delta)%s_match_count; redraw_list(); }
+static void back_click(ClickRecognizerRef r, void *ctx) { if(s_list_mode){++s_request;s_list_mode=false;restore_score_view();}else window_stack_pop(true); }
+static void move_match(int delta) { DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK)return;dict_write_uint8(iter,K_TYPE,MSG_MOVE);dict_write_uint32(iter,K_REQUEST_ID,++s_request);dict_write_int8(iter,K_SELECT,delta);dict_write_end(iter);app_message_outbox_send();strcpy(s_status_text,"Selecting match...");draw(); }
+static void up(ClickRecognizerRef r, void *ctx) { if(s_list_mode)move_cursor(-1);else move_match(-1); }
+static void down(ClickRecognizerRef r, void *ctx) { if(s_list_mode)move_cursor(1);else move_match(1); }
+static void select_click(ClickRecognizerRef r, void *ctx) {
+  DictionaryIterator *iter; if (app_message_outbox_begin(&iter) != APP_MSG_OK) return;
+  if(s_list_mode && s_match_count) { dict_write_uint8(iter,K_TYPE,MSG_SELECT); dict_write_uint32(iter,K_REQUEST_ID,++s_request); dict_write_cstring(iter,K_SELECT,s_match_ids[s_match_cursor]); s_list_mode=false;restore_score_view(); }
+  else if(s_list_mode) { dict_write_uint8(iter,K_TYPE,MSG_REFRESH);dict_write_uint32(iter,K_REQUEST_ID,++s_request);s_list_mode=false;restore_score_view(); }
+  else { snprintf(s_saved_status,sizeof(s_saved_status),"%s",s_status_text);snprintf(s_saved_rows,sizeof(s_saved_rows),"%s",s_rows_text);dict_write_uint8(iter, K_TYPE, MSG_LIST); dict_write_uint32(iter, K_REQUEST_ID, ++s_request); s_list_mode=true; }
+  dict_write_end(iter); app_message_outbox_send();
+  if(s_list_mode){strcpy(s_status_text,"Loading matches...");draw();}else{strcpy(s_status_text,"Loading score...");draw();}
+}
+static void select_long(ClickRecognizerRef r, void *ctx) { send_request(true); }
+static void click_config(void *ctx) {
+  window_single_click_subscribe(BUTTON_ID_UP, up); window_single_click_subscribe(BUTTON_ID_DOWN, down);
+  window_single_click_subscribe(BUTTON_ID_SELECT, select_click);
+  window_single_click_subscribe(BUTTON_ID_BACK, back_click);
+  window_long_click_subscribe(BUTTON_ID_SELECT, 700, select_long, NULL);
+}
+static void receive(DictionaryIterator *iter, void *ctx) {
+  Tuple *t = dict_find(iter, K_TYPE), *req = dict_find(iter, K_REQUEST_ID);
+  if (!t) return;
+  if (req && req->value->uint32 != s_request) return;
+  if (t->value->uint8 == MSG_LIST) {
+    Tuple *list=dict_find(iter,K_LIST); if(!list)return;
+    char copy[512];snprintf(copy,sizeof(copy),"%s",list->value->cstring);s_match_count=0;char *p=copy;while(*p&&s_match_count<6){char *entry=p;char *end=strchr(p,';');if(end)*end=0;char *sep=strchr(entry,'~');if(!sep)break;*sep++=0;char *name=strchr(sep,'~');if(name)*name++=0;
+      snprintf(s_match_ids[s_match_count],sizeof(s_match_ids[0]),"%.15s",entry);snprintf(s_match_names[s_match_count],sizeof(s_match_names[0]),"%.12s / %.12s",sep,name?name:"");s_match_count++;if(!end)break;p=end+1;}
+    s_list_mode=true;s_match_cursor=0;redraw_list();return;
+  }
+  if (t->value->uint8 == MSG_ERROR) {
+    Tuple *e = dict_find(iter, K_ERROR); snprintf(s_status_text, sizeof(s_status_text), "%s", e ? e->value->cstring : "Update failed");
+    if (!s_have_score) strcpy(s_updated_text, "No saved score");
+    draw(); return;
+  }
+  if (t->value->uint8 != MSG_SCORE) return;
+  s_list_mode=false;
+  Tuple *home=dict_find(iter,K_HOME), *away=dict_find(iter,K_AWAY), *status=dict_find(iter,K_STATUS);
+  Tuple *sh=dict_find(iter,K_SETS_HOME), *sa=dict_find(iter,K_SETS_AWAY), *active=dict_find(iter,K_ACTIVE_SET);
+  Tuple *upd=dict_find(iter,K_UPDATED), *start=dict_find(iter,K_START);
+  if (home) snprintf(s_teams_text,sizeof(s_teams_text),"%.11s  %.11s",home->value->cstring,away?away->value->cstring:"?");
+  snprintf(s_status_text,sizeof(s_status_text),"%s%s",status?status->value->cstring:"Unknown",active&&active->value->uint8?"  SET":"");
+  snprintf(s_sets_text,sizeof(s_sets_text),"%u   %u",sh?sh->value->uint8:0,sa?sa->value->uint8:0);
+  Tuple *h[5]={dict_find(iter,K_P1H),dict_find(iter,K_P2H),dict_find(iter,K_P3H),dict_find(iter,K_P4H),dict_find(iter,K_P5H)};
+  Tuple *a[5]={dict_find(iter,K_P1A),dict_find(iter,K_P2A),dict_find(iter,K_P3A),dict_find(iter,K_P4A),dict_find(iter,K_P5A)};
+  int current = active ? active->value->uint8 : 0; int best = current > 0 && current <= 5 ? current-1 : 0;
+  if (!current) for (int i=4;i>=0;i--) if (h[i] && a[i] && h[i]->value->int32 >= 0 && a[i]->value->int32 >= 0) {best=i;break;}
+  bool scheduled = status && strcmp(status->value->cstring,"Scheduled")==0;
+  if (!scheduled && h[best] && a[best] && h[best]->value->int32 >= 0 && h[best]->value->int32 <= 999 && a[best]->value->int32 >= 0 && a[best]->value->int32 <= 999) {
+    uint16_t home_points=(uint16_t)h[best]->value->int32, away_points=(uint16_t)a[best]->value->int32;
+    snprintf(s_score_text,sizeof(s_score_text),"%u : %u",(unsigned)home_points,(unsigned)away_points);
+  } else strcpy(s_score_text,"-- : --");
+  char rows[92]=""; size_t used=0;
+  for(int i=0;i<5;i++) if(h[i]&&a[i]&&h[i]->value->int32>=0&&a[i]->value->int32>=0) {
+    int n=snprintf(rows+used,sizeof(rows)-used,"S%d %d-%d%s",i+1,(int)h[i]->value->int32,(int)a[i]->value->int32,i==best&&current?" *":"");
+    if(n>0)used+=n;
+    if(i<4&&used<sizeof(rows)-1) rows[used++]='\n';
+  }
+  if(!used) snprintf(rows,sizeof(rows),"%s",scheduled&&start?start->value->cstring:"No set scores");
+  snprintf(s_rows_text,sizeof(s_rows_text),"%s",rows);
+  snprintf(s_updated_text,sizeof(s_updated_text),"Updated %s",upd?upd->value->cstring:"--:--"); s_have_score=true; draw();
+}
+static void failed(DictionaryIterator *iter, AppMessageResult reason, void *ctx) { if(!s_have_score) strcpy(s_status_text,"Phone unavailable"); draw(); }
+static void inbox_dropped(AppMessageResult reason, void *ctx) { if(!s_have_score) strcpy(s_status_text,"Message dropped"); draw(); }
+static void tick(void *ctx) { if(!s_list_mode)send_request(false);s_refresh_timer=app_timer_register(30000,tick,NULL); }
+static void load(Window *window) {
+  Layer *root=window_get_root_layer(window); GRect b=layer_get_bounds(root); bool round=b.size.w>220;
+  int top=round?24:4;
+  #define LINE(y,h) ({ int d1=abs((y)-130),d2=abs((y)+(h)-130),d=d1>d2?d1:d2; int w=(int)(2.0*sqrt(130.0*130.0-d*d))-16; if(w<80)w=80; GRect((b.size.w-w)/2,(y),w,(h)); })
+  GRect status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
+  if(round){status_frame=LINE(top,21);teams_frame=LINE(top+21,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,22);rows_frame=LINE(top+112,76);updated_frame=LINE(top+194,20);}
+  else {int w=b.size.w-12,l=6;status_frame=GRect(l,top,w,21);teams_frame=GRect(l,top+21,w,22);score_frame=GRect(l,top+42,w,49);sets_frame=GRect(l,top+91,w,22);rows_frame=GRect(l,top+112,w,76);updated_frame=GRect(l,top+190,w,20);}
+  text_layer(&s_status,status_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
+  text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
+  text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
+  text_layer(&s_sets,sets_frame,FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
+  text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
+  text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
+  #undef LINE
+  draw();
+}
+static void unload(Window *window) {
+  text_layer_destroy(s_status); text_layer_destroy(s_teams); text_layer_destroy(s_score);
+  text_layer_destroy(s_sets); text_layer_destroy(s_rows); text_layer_destroy(s_updated);
+}
+static void init(void) {
+  s_window=window_create(); window_set_window_handlers(s_window,(WindowHandlers){.load=load,.unload=unload});
+  window_set_click_config_provider(s_window,click_config); window_stack_push(s_window,true);
+  app_message_register_inbox_received(receive); app_message_register_inbox_dropped(inbox_dropped);
+  app_message_register_outbox_failed(failed); app_message_open(512,512);
+  s_refresh_timer=app_timer_register(30000,tick,NULL); send_request(false);
+}
+static void deinit(void) { if(s_refresh_timer)app_timer_cancel(s_refresh_timer); window_destroy(s_window); }
+int main(void) { init(); app_event_loop(); deinit(); }
