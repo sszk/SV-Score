@@ -30,16 +30,14 @@
 #define K_START MESSAGE_KEY_START
 #define K_HOME_ID MESSAGE_KEY_HOME_ID
 #define K_AWAY_ID MESSAGE_KEY_AWAY_ID
-#define K_SERVE MESSAGE_KEY_SERVE
 enum { MSG_REFRESH = 1, MSG_SCORE = 2, MSG_ERROR = 3, MSG_LIST = 4, MSG_SELECT = 5, MSG_MOVE = 6 };
 static Window *s_window;
 static TextLayer *s_status, *s_teams, *s_score, *s_sets, *s_rows, *s_updated;
 #if defined(PBL_PLATFORM_GABBRO)
 static BitmapLayer *s_home_logo_layer, *s_away_logo_layer;
 static GBitmap *s_home_logo, *s_away_logo;
-static Layer *s_score_boxes;
+static Layer *s_score_digits;
 static uint32_t s_home_rgb=0x555555,s_away_rgb=0x555555;
-static uint8_t s_serve_side=0;
 static char s_home_points_text[5]="--",s_away_points_text[5]="--";
 #endif
 static char s_status_text[24] = "Connecting...", s_teams_text[28] = "SV LEAGUE",
@@ -81,14 +79,14 @@ static uint32_t team_rgb(const char *team) {
 static uint8_t score_segments(char ch){switch(ch){case '0':return 0x3f;case '1':return 0x06;case '2':return 0x5b;case '3':return 0x4f;case '4':return 0x66;case '5':return 0x6d;case '6':return 0x7d;case '7':return 0x07;case '8':return 0x7f;case '9':return 0x6f;case '-':return 0x40;default:return 0;}}
 static void score_digit(GContext *ctx,char ch,int x,int y,int w,int h,GColor color){int t=5,half=h/2;GRect seg[7]={GRect(x+t,y,w-2*t,t),GRect(x+w-t,y+t,t,half-t),GRect(x+w-t,y+half,t,half-t),GRect(x+t,y+h-t,w-2*t,t),GRect(x,y+half,t,half-t),GRect(x,y+t,t,half-t),GRect(x+t,y+half-t/2,w-2*t,t)};uint8_t mask=score_segments(ch);graphics_context_set_fill_color(ctx,color);for(int i=0;i<7;i++)if(mask&(1<<i))graphics_fill_rect(ctx,seg[i],0,GCornerNone);}
 static void score_digits(GContext *ctx,const char *value,GRect box,uint32_t rgb){size_t count=strlen(value);if(count>3)count=3;int w=count==3?14:20,gap=4,total=(int)count*w+((int)count-1)*gap,x=box.origin.x+(box.size.w-total)/2,y=box.origin.y+(box.size.h-46)/2;GColor color=GColorFromHEX(rgb);for(size_t i=0;i<count;i++)score_digit(ctx,value[i],x+(int)i*(w+gap),y,w,46,color);}
-static void score_boxes_update(Layer *layer,GContext *ctx){GRect bounds=layer_get_bounds(layer);int cx=bounds.size.w/2;GRect home=GRect(cx-54,1,52,bounds.size.h-2),away=GRect(cx+2,1,52,bounds.size.h-2);GColor homeColor=GColorFromHEX(s_home_rgb),awayColor=GColorFromHEX(s_away_rgb);GColor homeFill=s_serve_side==1?homeColor:GColorWhite,awayFill=s_serve_side==2?awayColor:GColorWhite;graphics_context_set_fill_color(ctx,homeFill);graphics_fill_rect(ctx,home,0,GCornerNone);graphics_context_set_fill_color(ctx,awayFill);graphics_fill_rect(ctx,away,0,GCornerNone);graphics_context_set_stroke_width(ctx,2);graphics_context_set_stroke_color(ctx,homeColor);graphics_draw_rect(ctx,home);graphics_context_set_stroke_color(ctx,awayColor);graphics_draw_rect(ctx,away);int homeLight=(((s_home_rgb>>16)&255)*299+((s_home_rgb>>8)&255)*587+(s_home_rgb&255)*114)/1000>145;int awayLight=(((s_away_rgb>>16)&255)*299+((s_away_rgb>>8)&255)*587+(s_away_rgb&255)*114)/1000>145;score_digits(ctx,s_home_points_text,home,s_serve_side==1?(homeLight?0x000000:0xffffff):s_home_rgb);score_digits(ctx,s_away_points_text,away,s_serve_side==2?(awayLight?0x000000:0xffffff):s_away_rgb);graphics_context_set_fill_color(ctx,GColorBlack);graphics_fill_rect(ctx,GRect(cx-2,bounds.size.h/2-8,4,4),0,GCornerNone);graphics_fill_rect(ctx,GRect(cx-2,bounds.size.h/2+4,4,4),0,GCornerNone);}
+static void score_digits_update(Layer *layer,GContext *ctx){GRect bounds=layer_get_bounds(layer);int cx=bounds.size.w/2;GRect home=GRect(cx-54,1,52,bounds.size.h-2),away=GRect(cx+2,1,52,bounds.size.h-2);score_digits(ctx,s_home_points_text,home,s_home_rgb);score_digits(ctx,s_away_points_text,away,s_away_rgb);graphics_context_set_fill_color(ctx,GColorBlack);graphics_fill_rect(ctx,GRect(cx-2,bounds.size.h/2-8,4,4),0,GCornerNone);graphics_fill_rect(ctx,GRect(cx-2,bounds.size.h/2+4,4,4),0,GCornerNone);}
 #endif
 static void draw(void) {
   text_layer_set_text(s_status, s_status_text); text_layer_set_text(s_teams, s_teams_text);
   text_layer_set_text(s_score, s_score_text); text_layer_set_text(s_sets, s_sets_text);
   text_layer_set_text(s_rows, s_rows_text); text_layer_set_text(s_updated, s_updated_text);
 #if defined(PBL_PLATFORM_GABBRO)
-  if(s_score_boxes)layer_mark_dirty(s_score_boxes);
+  if(s_score_digits)layer_mark_dirty(s_score_digits);
 #endif
 }
 #if defined(PBL_PLATFORM_GABBRO)
@@ -205,7 +203,6 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   if (!current) for (int i=4;i>=0;i--) if (h[i] && a[i] && h[i]->value->int32 >= 0 && a[i]->value->int32 >= 0) {best=i;break;}
   bool scheduled = status && strcmp(status->value->cstring,"Scheduled")==0;
 #if defined(PBL_PLATFORM_GABBRO)
-  Tuple *serve=dict_find(iter,K_SERVE);s_serve_side=serve?serve->value->uint8:0;
   s_home_rgb=team_rgb(s_current_home_logo);s_away_rgb=team_rgb(s_current_away_logo);
 #endif
   if (!scheduled && h[best] && a[best] && h[best]->value->int32 >= 0 && h[best]->value->int32 <= 999 && a[best]->value->int32 >= 0 && a[best]->value->int32 <= 999) {
@@ -257,7 +254,7 @@ static void load(Window *window) {
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
 #if defined(PBL_PLATFORM_GABBRO)
-  if(round){text_layer_set_text_color(s_score,GColorClear);text_layer_set_background_color(s_score,GColorClear);s_score_boxes=layer_create(score_frame);layer_set_update_proc(s_score_boxes,score_boxes_update);layer_add_child(root,s_score_boxes);}
+  if(round){text_layer_set_text_color(s_score,GColorClear);text_layer_set_background_color(s_score,GColorClear);s_score_digits=layer_create(score_frame);layer_set_update_proc(s_score_digits,score_digits_update);layer_add_child(root,s_score_digits);}
 #endif
   text_layer(&s_sets,sets_frame,round?FONT_KEY_GOTHIC_28_BOLD:FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
@@ -268,7 +265,7 @@ static void load(Window *window) {
 }
 static void unload(Window *window) {
 #if defined(PBL_PLATFORM_GABBRO)
-  if(s_score_boxes)layer_destroy(s_score_boxes);
+  if(s_score_digits)layer_destroy(s_score_digits);
   if(s_home_logo)gbitmap_destroy(s_home_logo);
   if(s_away_logo)gbitmap_destroy(s_away_logo);
   if(s_home_logo_layer)bitmap_layer_destroy(s_home_logo_layer);
