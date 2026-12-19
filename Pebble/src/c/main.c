@@ -32,7 +32,7 @@
 #define K_AWAY_ID MESSAGE_KEY_AWAY_ID
 enum { MSG_REFRESH = 1, MSG_SCORE = 2, MSG_ERROR = 3, MSG_LIST = 4, MSG_SELECT = 5, MSG_MOVE = 6 };
 static Window *s_window;
-static TextLayer *s_status, *s_teams, *s_score, *s_sets, *s_rows, *s_updated;
+static TextLayer *s_time, *s_status, *s_teams, *s_score, *s_sets, *s_rows, *s_updated;
 #if defined(PBL_PLATFORM_GABBRO)
 static BitmapLayer *s_home_logo_layer, *s_away_logo_layer;
 static GBitmap *s_home_logo, *s_away_logo;
@@ -42,7 +42,8 @@ static char s_home_points_text[5]="--",s_away_points_text[5]="--";
 #endif
 static char s_status_text[24] = "Connecting...", s_teams_text[28] = "SV LEAGUE",
   s_score_text[18] = "-- : --", s_sets_text[12] = "-   -",
-  s_rows_text[92] = "No score yet", s_updated_text[24] = "Waiting for phone";
+  s_rows_text[92] = "No score yet", s_updated_text[24] = "Waiting for phone",
+  s_time_text[8] = "--:--";
 static uint32_t s_request = 0;
 static bool s_have_score = false;
 static AppTimer *s_refresh_timer;
@@ -54,6 +55,17 @@ static bool s_round_layout = false;
 static GRect s_score_rows_frame;
 static char s_match_home_logos[6][16],s_match_away_logos[6][16];
 static char s_current_home_logo[16],s_current_away_logo[16];
+
+static void update_time(void) {
+  time_t now = time(NULL);
+  struct tm *local = localtime(&now);
+  if (!local) return;
+  if (clock_is_24h_style()) strftime(s_time_text, sizeof(s_time_text), "%H:%M", local);
+  else strftime(s_time_text, sizeof(s_time_text), "%I:%M", local);
+  if (!clock_is_24h_style() && s_time_text[0] == '0') memmove(s_time_text, s_time_text + 1, strlen(s_time_text));
+  if (s_time) text_layer_set_text(s_time, s_time_text);
+}
+static void time_tick(struct tm *tick_time, TimeUnits units_changed) { update_time(); }
 
 static void text_layer(TextLayer **layer, GRect frame, const char *font, GTextAlignment align) {
   *layer = text_layer_create(frame); text_layer_set_background_color(*layer, GColorClear);
@@ -238,18 +250,19 @@ static void inbox_dropped(AppMessageResult reason, void *ctx) { if(!s_have_score
 static void tick(void *ctx) { if(!s_list_mode)send_request(false);s_refresh_timer=app_timer_register(30000,tick,NULL); }
 static void load(Window *window) {
   Layer *root=window_get_root_layer(window); GRect b=layer_get_bounds(root); bool round=b.size.w>220;
-  int top=round?20:4;
+  int top=round?24:20;
   #define LINE(y,h) ({ int d1=abs((y)-130),d2=abs((y)+(h)-130),d=d1>d2?d1:d2; int w=(int)(2.0*sqrt(130.0*130.0-d*d))-16; if(w<80)w=80; GRect((b.size.w-w)/2,(y),w,(h)); })
-  GRect status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
+  GRect time_frame,status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
   s_round_layout=round;
-  if(round){status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,32);rows_frame=LINE(top+123,72);updated_frame=LINE(top+198,20);
+  if(round){time_frame=LINE(3,18);status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,32);rows_frame=LINE(top+123,72);updated_frame=LINE(top+198,20);
 #if defined(PBL_PLATFORM_GABBRO)
     s_home_logo_layer=bitmap_layer_create(GRect(4,94,72,72));s_away_logo_layer=bitmap_layer_create(GRect(184,94,72,72));
     bitmap_layer_set_compositing_mode(s_home_logo_layer,GCompOpSet);bitmap_layer_set_compositing_mode(s_away_logo_layer,GCompOpSet);
     layer_add_child(root,bitmap_layer_get_layer(s_home_logo_layer));layer_add_child(root,bitmap_layer_get_layer(s_away_logo_layer));
 #endif
   }
-  else {int w=b.size.w-12,l=6;status_frame=GRect(l,top,w,21);teams_frame=GRect(l,top+21,w,22);score_frame=GRect(l,top+42,w,49);sets_frame=GRect(l,top+91,w,22);rows_frame=GRect(l,top+112,w,76);updated_frame=GRect(l,top+190,w,20);}
+  else {int w=b.size.w-12,l=6;time_frame=GRect(l,2,w,17);status_frame=GRect(l,top,w,21);teams_frame=GRect(l,top+21,w,22);score_frame=GRect(l,top+42,w,49);sets_frame=GRect(l,top+91,w,22);rows_frame=GRect(l,top+112,w,76);updated_frame=GRect(l,top+190,w,20);}
+  text_layer(&s_time,time_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   text_layer(&s_status,status_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
@@ -260,10 +273,12 @@ static void load(Window *window) {
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   s_score_rows_frame=rows_frame;text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
   text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
+  update_time();
   #undef LINE
   draw();
 }
 static void unload(Window *window) {
+  text_layer_destroy(s_time);
 #if defined(PBL_PLATFORM_GABBRO)
   if(s_score_digits)layer_destroy(s_score_digits);
   if(s_home_logo)gbitmap_destroy(s_home_logo);
@@ -275,11 +290,12 @@ static void unload(Window *window) {
   text_layer_destroy(s_sets); text_layer_destroy(s_rows); text_layer_destroy(s_updated);
 }
 static void init(void) {
+  tick_timer_service_subscribe(MINUTE_UNIT, time_tick);
   s_window=window_create(); window_set_window_handlers(s_window,(WindowHandlers){.load=load,.unload=unload});
   window_set_click_config_provider(s_window,click_config); window_stack_push(s_window,true);
   app_message_register_inbox_received(receive); app_message_register_inbox_dropped(inbox_dropped);
   app_message_register_outbox_failed(failed); app_message_open(512,512);
   s_refresh_timer=app_timer_register(30000,tick,NULL); send_request(false);
 }
-static void deinit(void) { if(s_refresh_timer)app_timer_cancel(s_refresh_timer); window_destroy(s_window); }
+static void deinit(void) { tick_timer_service_unsubscribe(); if(s_refresh_timer)app_timer_cancel(s_refresh_timer); window_destroy(s_window); }
 int main(void) { init(); app_event_loop(); deinit(); }
