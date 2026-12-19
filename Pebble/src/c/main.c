@@ -250,19 +250,19 @@ static void inbox_dropped(AppMessageResult reason, void *ctx) { if(!s_have_score
 static void tick(void *ctx) { if(!s_list_mode)send_request(false);s_refresh_timer=app_timer_register(30000,tick,NULL); }
 static void load(Window *window) {
   Layer *root=window_get_root_layer(window); GRect b=layer_get_bounds(root); bool round=b.size.w>220;
-  int top=round?24:20;
+  int top=round?33:30;
   #define LINE(y,h) ({ int d1=abs((y)-130),d2=abs((y)+(h)-130),d=d1>d2?d1:d2; int w=(int)(2.0*sqrt(130.0*130.0-d*d))-16; if(w<80)w=80; GRect((b.size.w-w)/2,(y),w,(h)); })
   GRect time_frame,status_frame,teams_frame,score_frame,sets_frame,rows_frame,updated_frame;
   s_round_layout=round;
-  if(round){time_frame=LINE(3,18);status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,32);rows_frame=LINE(top+123,72);updated_frame=LINE(top+198,20);
+  if(round){time_frame=LINE(0,30);status_frame=LINE(top,21);teams_frame=GRect(56,top+21,148,22);score_frame=LINE(top+42,49);sets_frame=LINE(top+91,32);rows_frame=LINE(top+123,72);updated_frame=LINE(top+198,20);
 #if defined(PBL_PLATFORM_GABBRO)
     s_home_logo_layer=bitmap_layer_create(GRect(4,94,72,72));s_away_logo_layer=bitmap_layer_create(GRect(184,94,72,72));
     bitmap_layer_set_compositing_mode(s_home_logo_layer,GCompOpSet);bitmap_layer_set_compositing_mode(s_away_logo_layer,GCompOpSet);
     layer_add_child(root,bitmap_layer_get_layer(s_home_logo_layer));layer_add_child(root,bitmap_layer_get_layer(s_away_logo_layer));
 #endif
   }
-  else {int w=b.size.w-12,l=6;time_frame=GRect(l,2,w,17);status_frame=GRect(l,top,w,21);teams_frame=GRect(l,top+21,w,22);score_frame=GRect(l,top+42,w,49);sets_frame=GRect(l,top+91,w,22);rows_frame=GRect(l,top+112,w,76);updated_frame=GRect(l,top+190,w,20);}
-  text_layer(&s_time,time_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
+  else {int w=b.size.w-12,l=6;time_frame=GRect(l,0,w,30);status_frame=GRect(l,top,w,21);teams_frame=GRect(l,top+21,w,22);score_frame=GRect(l,top+42,w,49);sets_frame=GRect(l,top+91,w,22);rows_frame=GRect(l,top+112,w,60);updated_frame=GRect(l,top+180,w,20);}
+  text_layer(&s_time,time_frame,FONT_KEY_GOTHIC_24,GTextAlignmentCenter);
   text_layer(&s_status,status_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
