@@ -59,6 +59,8 @@ static GRect s_score_rows_frame;
 static char s_match_home_logos[48][16],s_match_away_logos[48][16];
 static char s_current_home_logo[16],s_current_away_logo[16];
 static void restore_score_view(void);
+static void click_config(void *ctx);
+static void back_click(ClickRecognizerRef r, void *ctx);
 static uint8_t s_pending_type=0;
 static uint32_t s_pending_request=0;
 static int8_t s_pending_delta=0;
@@ -158,10 +160,11 @@ static void redraw_list(void) {
   if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);
   if(s_score_digits)layer_set_hidden(s_score_digits,true);
 #endif
-  if(s_menu){layer_set_hidden(menu_layer_get_layer(s_menu),false);menu_layer_reload_data(s_menu);}
+  if(s_menu){layer_set_hidden(menu_layer_get_layer(s_menu),false);menu_layer_reload_data(s_menu);menu_layer_set_click_config_onto_window(s_menu,s_window);window_single_click_subscribe(BUTTON_ID_BACK,back_click);}
   strcpy(s_status_text,"Today matches");draw();
 }
 static void restore_score_view(void) {
+  window_set_click_config_provider(s_window,click_config);
   layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),false);
   layer_set_hidden(text_layer_get_layer(s_sets),false);layer_set_hidden(text_layer_get_layer(s_updated),false);
 #if defined(PBL_PLATFORM_GABBRO)
@@ -186,6 +189,7 @@ static void select_click(ClickRecognizerRef r, void *ctx) {
 }
 static void select_long(ClickRecognizerRef r, void *ctx) { send_request(true); }
 static void click_config(void *ctx) {
+  if(s_list_mode&&s_menu){menu_layer_set_click_config_onto_window(s_menu,s_window);window_single_click_subscribe(BUTTON_ID_BACK,back_click);return;}
   window_single_click_subscribe(BUTTON_ID_UP, up); window_single_click_subscribe(BUTTON_ID_DOWN, down);
   window_single_click_subscribe(BUTTON_ID_SELECT, select_click);
   window_single_click_subscribe(BUTTON_ID_BACK, back_click);
@@ -293,6 +297,7 @@ static void load(Window *window) {
   menu_layer_set_click_config_onto_window(s_menu,window);layer_add_child(root,menu_layer_get_layer(s_menu));layer_set_hidden(menu_layer_get_layer(s_menu),true);
   text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   update_time();
+  window_set_click_config_provider(s_window,click_config);
   #undef LINE
   draw();
 }
@@ -312,7 +317,7 @@ static void unload(Window *window) {
 static void init(void) {
   tick_timer_service_subscribe(MINUTE_UNIT, time_tick);
   s_window=window_create(); window_set_window_handlers(s_window,(WindowHandlers){.load=load,.unload=unload});
-  window_set_click_config_provider(s_window,click_config); window_stack_push(s_window,true);
+  window_stack_push(s_window,true);
   app_message_register_inbox_received(receive); app_message_register_inbox_dropped(inbox_dropped);
   app_message_register_outbox_sent(outbox_sent);
   app_message_register_outbox_failed(failed); app_message_open(1024,1024);

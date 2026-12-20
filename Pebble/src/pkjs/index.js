@@ -1,6 +1,6 @@
 var Parser=require('./dom').SVParser;
 var ROOT='https://www.svleague.jp/';
-var BUILD_VERSION='1.0.45';
+var BUILD_VERSION='1.0.46';
 var defaults={favorites:['himeji'],interval:30,vibrate:true};
 function settings(){try{return JSON.parse(localStorage.getItem('settings'))||defaults;}catch(e){return defaults;}}
 var cfg=settings(), selected=localStorage.getItem('match')||'', scheduleReady=false, request=0, activeRequest=0, lastRequest=0, retryUntil=0, errorDelay=30, blocked=false, xhr=null, activeXHR=0, pendingActions=[], lastData=null, lastSchedule=[], seen={}, firstData=true;
