@@ -38,9 +38,9 @@ function requestList(requestID) {
   store['today-schedule'] = JSON.stringify({ day, matches: [{ id: '49999', day, home: { id: 'himeji' }, away: { id: 'gunma' } }] });
   let messages = await requestList(301);
   assert(!messages.some(m => m.LIST && m.LIST.includes('49999')), 'yesterday cache must not enter today list');
-  store['today-schedule'] = JSON.stringify({ day: dateLabel(), matches: [{ id: '49998', status: 'Finished', home: { id: 'himeji' }, away: { id: 'gunma' } }] });
+  store['today-schedule'] = JSON.stringify({ version: 1, day: dateLabel(), matches: [{ id: '49998', day: dateLabel(), status: 'Finished', home: { id: 'himeji' }, away: { id: 'gunma' } }] });
   messages = await requestList(303);
-  assert(!messages.some(m => m.LIST && m.LIST.includes('49998')), 'legacy cache entries without their own match day must be discarded');
+  assert(!messages.some(m => m.LIST && m.LIST.includes('49998')), 'legacy cache entries already stamped with today must be discarded');
   now = NativeDate.UTC(2026, 11, 20, 15, 0, 1);
   currentCount = 0; store['today-schedule'] = 'null';
   messages = await requestList(302);
@@ -50,5 +50,12 @@ function requestList(requestID) {
   messages = await requestList(400);
   assert.strictEqual(messages.length, 1, 'list requests during initial schedule traffic should wait and complete');
   assert.strictEqual(messages[0].LIST_END, true);
+  currentCount = 1;
+  store.match = '49997';
+  store.score = JSON.stringify({ id: '49997', day: dateLabel(), status: 'Finished', home: { id: 'himeji', name: '姫路' }, away: { id: 'gunma', name: '群馬' }, sets: [3, 1], points: [null, null, null, null, null], active: 0 });
+  store['today-schedule'] = JSON.stringify({ version: 2, day: dateLabel(), matches: [] });
+  handlers.ready();
+  messages = await requestList(401);
+  assert(!messages.some(m => m.LIST && m.LIST.includes('49997')), 'cached finished score without a verified match day must not return');
   console.log('Pebble list counts, chunking, UTF-8, stale cache, and JST boundary checks passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
