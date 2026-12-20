@@ -8,6 +8,14 @@ struct Board: View {
     @State private var input = ""
     @FocusState private var enteringMatch: Bool
 
+    private var displayMatch: Match? {
+        #if os(iOS)
+        store.match ?? store.listings.first { $0.id == store.selected }
+        #else
+        store.match
+        #endif
+    }
+
     private func openMatch() {
         enteringMatch = false
         store.choose(input)
@@ -30,10 +38,10 @@ struct Board: View {
                     .focused($enteringMatch).onSubmit(openMatch)
                 Button("Open", action: openMatch).disabled(input.isEmpty)
             }
-            if let match = store.match {
+            if let match = displayMatch {
                 #if os(iOS)
                 VStack(alignment: .leading, spacing: 14) {
-                    Score(match: match)
+                    ScoreCarousel(match: match)
                     RallyHistory(match: match).id(match.id)
                     History(plays: match.plays, home: match.home, away: match.away, expands: true)
                         .id(match.id)
@@ -52,7 +60,7 @@ struct Board: View {
             } else {
                 ContentUnavailableView(store.busy || store.loadingDay ? "Loading match…" : "Select a match", systemImage: "volleyball")
             }
-            if store.match == nil { Spacer(minLength: 0) }
+            if displayMatch == nil { Spacer(minLength: 0) }
             if let error = store.error {
                 Text((store.match == nil ? "" : "Showing last score. ") + error).foregroundStyle(.orange).font(.caption).textSelection(.enabled)
             }
@@ -83,6 +91,40 @@ struct Board: View {
         .sheet(isPresented: $picking) { Matches().environmentObject(store) }.onAppear { store.start() }
     }
 }
+
+#if os(iOS)
+private struct ScoreCarousel: View {
+    @EnvironmentObject private var store: Store
+    let match: Match
+
+    private var pages: [Match] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Site.zone
+        let anchorDate = match.start ?? store.listings.first { $0.id == match.id }?.start
+        var matches = store.listings.filter { listed in
+            guard let anchorDate, let date = listed.start else { return false }
+            return calendar.isDate(date, inSameDayAs: anchorDate)
+        }
+        if !matches.contains(where: { $0.id == match.id }) { matches.append(match) }
+        return matches.sorted { ($0.start ?? .distantPast) < ($1.start ?? .distantPast) }
+    }
+
+    var body: some View {
+        TabView(selection: Binding(
+            get: { store.selected },
+            set: { id in if id != store.selected { store.choose(id) } }
+        )) {
+            ForEach(pages) { page in
+                Score(match: page.id == store.match?.id ? match : page)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .tag(page.id)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(height: 260)
+    }
+}
+#endif
 
 struct Score: View {
     @AppStorage("logos") var logos = true
