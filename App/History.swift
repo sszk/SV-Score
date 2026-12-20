@@ -5,6 +5,7 @@ struct History: View {
     let plays: [Play]
     let home: Team
     let away: Team
+    var expands = false
     @State private var visiblePlayID: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -19,10 +20,11 @@ struct History: View {
                         }
                     }.scrollTargetLayout()
                 }
-                .frame(maxHeight: 190)
+                .frame(maxHeight: expands ? .infinity : 190)
                 .scrollPosition(id: $visiblePlayID, anchor: .top)
             }
         }
+        .frame(maxHeight: expands ? .infinity : nil, alignment: .top)
     }
     private func team(for play: Play) -> Team {
         let label = play.team.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)

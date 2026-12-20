@@ -31,6 +31,16 @@ struct Board: View {
                 Button("Open", action: openMatch).disabled(input.isEmpty)
             }
             if let match = store.match {
+                #if os(iOS)
+                VStack(alignment: .leading, spacing: 14) {
+                    Score(match: match)
+                    RallyHistory(match: match).id(match.id)
+                    History(plays: match.plays, home: match.home, away: match.away, expands: true)
+                        .id(match.id)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                #else
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         Score(match: match)
@@ -38,10 +48,11 @@ struct Board: View {
                         History(plays: match.plays, home: match.home, away: match.away).id(match.id)
                     }.frame(maxWidth: .infinity)
                 }
+                #endif
             } else {
                 ContentUnavailableView(store.busy || store.loadingDay ? "Loading match…" : "Select a match", systemImage: "volleyball")
             }
-            Spacer(minLength: 0)
+            if store.match == nil { Spacer(minLength: 0) }
             if let error = store.error {
                 Text((store.match == nil ? "" : "Showing last score. ") + error).foregroundStyle(.orange).font(.caption).textSelection(.enabled)
             }
