@@ -3,28 +3,44 @@ import ScoreCore
 
 struct History: View {
     let plays: [Play]
-    @State var expanded = false
+    @State private var visiblePlayID: String?
     var body: some View {
-        if let latest = plays.first {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("LAST PLAY").font(.caption.bold()).foregroundStyle(.secondary)
-                row(latest)
-                DisclosureGroup("Play History", isExpanded: $expanded) {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 7) {
-                            ForEach(plays) { row($0) }
+        VStack(alignment: .leading, spacing: 7) {
+            Text("PLAY HISTORY").font(.caption.bold()).foregroundStyle(.secondary)
+            if plays.isEmpty {
+                Text("No plays recorded").font(.caption).foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 7) {
+                        ForEach(plays) { play in
+                            row(play, latest: play.id == plays.first?.id)
                         }
-                    }.frame(maxHeight: 140)
-                }.font(.caption)
+                    }.scrollTargetLayout()
+                }
+                .frame(maxHeight: 190)
+                .scrollPosition(id: $visiblePlayID, anchor: .top)
             }
         }
     }
-    func row(_ play: Play) -> some View {
+    func row(_ play: Play, latest: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(["Set \(play.set)",play.score,play.team].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary)
-            Text([play.player,play.action].filter { !$0.isEmpty }.joined(separator: "  ")).font(.callout)
+            HStack(spacing: 6) {
+                Text(["Set \(play.set)",play.score,play.team].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(latest ? .primary : .secondary)
+                if latest {
+                    Text("LATEST").font(.system(size: 9, weight: .bold)).foregroundStyle(.tint)
+                }
+            }
+            Text([play.player,play.action].filter { !$0.isEmpty }.joined(separator: "  "))
+                .font(latest ? .headline : .callout)
         }
+        .padding(.horizontal, latest ? 9 : 0)
+        .padding(.vertical, latest ? 7 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(latest ? Color.accentColor.opacity(0.12) : .clear,
+                    in: RoundedRectangle(cornerRadius: 7))
+        .id(play.id)
+        .accessibilityElement(children: .combine)
     }
 }
 

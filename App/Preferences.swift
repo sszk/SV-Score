@@ -5,7 +5,6 @@ struct Preferences: View {
     @AppStorage("compact") var compact = false
     @AppStorage("pinned") var pinned = false
     @AppStorage("logos") var logos = true
-    @AppStorage("lastPlay") var lastPlay = true
     @AppStorage("menuBar") var menuBar = true
     #if os(macOS)
     @AppStorage("macUpdateSound") private var macUpdateSound = "Glass"
@@ -24,7 +23,6 @@ struct Preferences: View {
                 Toggle("Show in Menu Bar", isOn: $menuBar)
                 #endif
                 Toggle("Show Team Logos", isOn: $logos)
-                Toggle("Show Last Play", isOn: $lastPlay)
             }
             Section("Updates") {
                 Toggle("Auto Refresh", isOn: $store.automatic).onChange(of: store.automatic) { store.settingsChanged() }

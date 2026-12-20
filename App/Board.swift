@@ -3,7 +3,6 @@ import ScoreCore
 
 struct Board: View {
     @EnvironmentObject var store: Store
-    @AppStorage("lastPlay") private var lastPlay = true
     @AppStorage("updateSoundEnabled") private var updateSoundEnabled = false
     @State private var picking = false
     @State private var input = ""
@@ -36,7 +35,7 @@ struct Board: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Score(match: match)
                         RallyHistory(match: match).id(match.id)
-                        if lastPlay { History(plays: match.plays).id(match.id) }
+                        History(plays: match.plays).id(match.id)
                     }.frame(maxWidth: .infinity)
                 }
             } else {
