@@ -160,11 +160,10 @@ static void redraw_list(void) {
   if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);
   if(s_score_digits)layer_set_hidden(s_score_digits,true);
 #endif
-  if(s_menu){layer_set_hidden(menu_layer_get_layer(s_menu),false);menu_layer_reload_data(s_menu);menu_layer_set_click_config_onto_window(s_menu,s_window);window_single_click_subscribe(BUTTON_ID_BACK,back_click);}
+  if(s_menu){layer_set_hidden(menu_layer_get_layer(s_menu),false);menu_layer_reload_data(s_menu);}
   strcpy(s_status_text,"Today matches");draw();
 }
 static void restore_score_view(void) {
-  window_set_click_config_provider(s_window,click_config);
   layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),false);
   layer_set_hidden(text_layer_get_layer(s_sets),false);layer_set_hidden(text_layer_get_layer(s_updated),false);
 #if defined(PBL_PLATFORM_GABBRO)
@@ -189,7 +188,6 @@ static void select_click(ClickRecognizerRef r, void *ctx) {
 }
 static void select_long(ClickRecognizerRef r, void *ctx) { send_request(true); }
 static void click_config(void *ctx) {
-  if(s_list_mode&&s_menu){menu_layer_set_click_config_onto_window(s_menu,s_window);window_single_click_subscribe(BUTTON_ID_BACK,back_click);return;}
   window_single_click_subscribe(BUTTON_ID_UP, up); window_single_click_subscribe(BUTTON_ID_DOWN, down);
   window_single_click_subscribe(BUTTON_ID_SELECT, select_click);
   window_single_click_subscribe(BUTTON_ID_BACK, back_click);
