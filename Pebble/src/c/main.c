@@ -164,7 +164,7 @@ static void redraw_list(void) {
   strcpy(s_status_text,"Today matches");draw();
 }
 static void restore_score_view(void) {
-  layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),false);
+  layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),s_round_layout);
   layer_set_hidden(text_layer_get_layer(s_sets),false);layer_set_hidden(text_layer_get_layer(s_updated),false);
 #if defined(PBL_PLATFORM_GABBRO)
   if(s_home_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_home_logo_layer),GRect(4,94,72,72));layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);set_logo(s_home_logo_layer,&s_home_logo,s_current_home_logo);}
@@ -285,7 +285,7 @@ static void load(Window *window) {
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   text_layer(&s_score,score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
 #if defined(PBL_PLATFORM_GABBRO)
-  if(round){text_layer_set_text_color(s_score,GColorClear);text_layer_set_background_color(s_score,GColorClear);s_score_digits=layer_create(score_frame);layer_set_update_proc(s_score_digits,score_digits_update);layer_add_child(root,s_score_digits);}
+  if(round){layer_set_hidden(text_layer_get_layer(s_score),true);s_score_digits=layer_create(score_frame);layer_set_update_proc(s_score_digits,score_digits_update);layer_add_child(root,s_score_digits);}
 #endif
   text_layer(&s_sets,sets_frame,round?FONT_KEY_GOTHIC_28_BOLD:FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
