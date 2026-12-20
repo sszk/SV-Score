@@ -23,6 +23,7 @@
 #define K_UPDATED MESSAGE_KEY_UPDATED
 #define K_ERROR MESSAGE_KEY_ERROR
 #define K_LIST MESSAGE_KEY_LIST
+#define K_LIST_END MESSAGE_KEY_LIST_END
 #define K_SELECT MESSAGE_KEY_SELECT
 #define K_INTERVAL MESSAGE_KEY_INTERVAL
 #define K_VIBRATE MESSAGE_KEY_VIBRATE
@@ -32,6 +33,7 @@
 #define K_AWAY_ID MESSAGE_KEY_AWAY_ID
 enum { MSG_REFRESH = 1, MSG_SCORE = 2, MSG_ERROR = 3, MSG_LIST = 4, MSG_SELECT = 5, MSG_MOVE = 6 };
 static Window *s_window;
+static MenuLayer *s_menu;
 static TextLayer *s_time, *s_status, *s_teams, *s_score, *s_sets, *s_rows, *s_updated;
 #if defined(PBL_PLATFORM_GABBRO)
 static BitmapLayer *s_home_logo_layer, *s_away_logo_layer;
@@ -40,7 +42,7 @@ static Layer *s_score_digits;
 static uint32_t s_home_rgb=0x555555,s_away_rgb=0x555555;
 static char s_home_points_text[5]="--",s_away_points_text[5]="--";
 #endif
-static char s_status_text[24] = "Connecting...", s_teams_text[28] = "SV LEAGUE",
+static char s_status_text[24] = "Connecting...", s_teams_text[80] = "SV LEAGUE",
   s_score_text[18] = "-- : --", s_sets_text[12] = "-   -",
   s_rows_text[92] = "No score yet", s_updated_text[24] = "Waiting for phone",
   s_time_text[8] = "--:--";
@@ -48,13 +50,16 @@ static uint32_t s_request = 0;
 static bool s_have_score = false;
 static AppTimer *s_refresh_timer;
 static bool s_list_mode = false;
-static char s_match_ids[6][16], s_match_names[6][28];
+static char s_match_ids[48][16], s_match_names[48][64];
 static char s_saved_status[24], s_saved_rows[92];
 static uint8_t s_match_count = 0, s_match_cursor = 0;
+static bool s_receiving_list=false;
 static bool s_round_layout = false;
 static GRect s_score_rows_frame;
-static char s_match_home_logos[6][16],s_match_away_logos[6][16];
+static char s_match_home_logos[48][16],s_match_away_logos[48][16];
 static char s_current_home_logo[16],s_current_away_logo[16];
+static void restore_score_view(void);
+static void utf8_copy(char *dst,size_t size,const char *src){if(!size)return;if(!src)src="";size_t len=strlen(src);if(len<size){memcpy(dst,src,len+1);return;}size_t n=size-1,start=n;while(start&&((unsigned char)src[start]&0xc0)==0x80)start--;unsigned char lead=(unsigned char)src[start];size_t needed=(lead&0x80)==0?1:(lead&0xe0)==0xc0?2:(lead&0xf0)==0xe0?3:(lead&0xf8)==0xf0?4:1;if(start+needed>n)n=start;memcpy(dst,src,n);dst[n]=0;}
 
 static void update_time(void) {
   time_t now = time(NULL);
@@ -128,26 +133,28 @@ static void send_request(bool manual) {
   dict_write_uint8(iter, K_SELECT, manual ? 1 : 0); dict_write_end(iter);
   app_message_outbox_send(); strcpy(s_status_text, "Updating..."); draw();
 }
+static uint16_t menu_get_count(MenuLayer *menu, uint16_t section, void *ctx) { return s_match_count; }
+static int16_t menu_get_height(MenuLayer *menu, MenuIndex *cell, void *ctx) { return 44; }
+static void menu_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *cell, void *ctx_data) {
+  if(cell->row < s_match_count) menu_cell_basic_draw(ctx, cell_layer, s_match_names[cell->row], NULL, NULL);
+}
+static void menu_select(MenuLayer *menu, MenuIndex *cell, void *ctx) {
+  if(cell->row >= s_match_count)return;
+  DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK)return;
+  dict_write_uint8(iter,K_TYPE,MSG_SELECT);dict_write_uint32(iter,K_REQUEST_ID,++s_request);dict_write_cstring(iter,K_SELECT,s_match_ids[cell->row]);dict_write_end(iter);app_message_outbox_send();
+  s_list_mode=false;restore_score_view();strcpy(s_status_text,"Loading score...");draw();
+}
 static void redraw_list(void) {
   layer_set_hidden(text_layer_get_layer(s_teams),true);layer_set_hidden(text_layer_get_layer(s_score),true);
   layer_set_hidden(text_layer_get_layer(s_sets),true);layer_set_hidden(text_layer_get_layer(s_updated),true);
+  layer_set_hidden(text_layer_get_layer(s_rows),true);
 #if defined(PBL_PLATFORM_GABBRO)
-  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);
-  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),false);
+  if(s_home_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),true);
+  if(s_away_logo_layer)layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);
+  if(s_score_digits)layer_set_hidden(s_score_digits,true);
 #endif
-  text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
-  Layer *root=window_get_root_layer(s_window);GRect bounds=layer_get_bounds(root);
-  layer_set_frame(text_layer_get_layer(s_rows),s_round_layout?GRect(20,58,bounds.size.w-40,80):GRect(8,38,bounds.size.w-16,bounds.size.h-48));
-  s_rows_text[0]=0;
-  if(!s_match_count)strcpy(s_rows_text,"No matches today");
-  uint8_t first=0,limit=s_match_count;
-#if defined(PBL_PLATFORM_GABBRO)
-  if(s_round_layout){first=s_match_cursor>0?s_match_cursor-1:0;if(s_match_count>2&&first>s_match_count-2)first=s_match_count-2;limit=2;
-    if(s_match_count&&s_home_logo_layer&&s_away_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_home_logo_layer),GRect(32,144,72,72));layer_set_frame(bitmap_layer_get_layer(s_away_logo_layer),GRect(156,144,72,72));set_logo(s_home_logo_layer,&s_home_logo,s_match_home_logos[s_match_cursor]);set_logo(s_away_logo_layer,&s_away_logo,s_match_away_logos[s_match_cursor]);}
-    else if(s_home_logo_layer&&s_away_logo_layer){set_logo(s_home_logo_layer,&s_home_logo,"");set_logo(s_away_logo_layer,&s_away_logo,"");layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),true);layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),true);}}
-#endif
-  for(uint8_t i=first;i<s_match_count&&i<first+limit;i++) { size_t n=strlen(s_rows_text); snprintf(s_rows_text+n,sizeof(s_rows_text)-n,"%s%s\n",i==s_match_cursor?"> ":"  ",s_match_names[i]); }
-  strcpy(s_status_text,"Today matches"); draw();
+  if(s_menu){layer_set_hidden(menu_layer_get_layer(s_menu),false);menu_layer_reload_data(s_menu);}
+  strcpy(s_status_text,"Today matches");draw();
 }
 static void restore_score_view(void) {
   layer_set_hidden(text_layer_get_layer(s_teams),false);layer_set_hidden(text_layer_get_layer(s_score),false);
@@ -156,10 +163,12 @@ static void restore_score_view(void) {
   if(s_home_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_home_logo_layer),GRect(4,94,72,72));layer_set_hidden(bitmap_layer_get_layer(s_home_logo_layer),false);set_logo(s_home_logo_layer,&s_home_logo,s_current_home_logo);}
   if(s_away_logo_layer){layer_set_frame(bitmap_layer_get_layer(s_away_logo_layer),GRect(184,94,72,72));layer_set_hidden(bitmap_layer_get_layer(s_away_logo_layer),false);set_logo(s_away_logo_layer,&s_away_logo,s_current_away_logo);}
 #endif
+  if(s_menu)layer_set_hidden(menu_layer_get_layer(s_menu),true);
+  layer_set_hidden(text_layer_get_layer(s_rows),false);
   text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));layer_set_frame(text_layer_get_layer(s_rows),s_score_rows_frame);
   strcpy(s_status_text,s_saved_status);strcpy(s_rows_text,s_saved_rows);draw();
 }
-static void move_cursor(int delta) { if(!s_match_count)return; s_match_cursor=(s_match_cursor+s_match_count+delta)%s_match_count; redraw_list(); }
+static void move_cursor(int delta) { if(!s_match_count)return; s_match_cursor=(s_match_cursor+s_match_count+delta)%s_match_count; menu_layer_set_selected_index(s_menu,(MenuIndex){.row=s_match_cursor,.section=0},MenuRowAlignCenter,false); }
 static void back_click(ClickRecognizerRef r, void *ctx) { if(s_list_mode){++s_request;s_list_mode=false;restore_score_view();}else window_stack_pop(true); }
 static void move_match(int delta) { DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK)return;dict_write_uint8(iter,K_TYPE,MSG_MOVE);dict_write_uint32(iter,K_REQUEST_ID,++s_request);dict_write_int8(iter,K_SELECT,delta);dict_write_end(iter);app_message_outbox_send();strcpy(s_status_text,"Selecting match...");draw(); }
 static void up(ClickRecognizerRef r, void *ctx) { if(s_list_mode)move_cursor(-1);else move_match(-1); }
@@ -185,9 +194,9 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   if (req && req->value->uint32 != s_request) return;
   if (t->value->uint8 == MSG_LIST) {
     Tuple *list=dict_find(iter,K_LIST); if(!list)return;
-    char copy[512];snprintf(copy,sizeof(copy),"%s",list->value->cstring);s_match_count=0;char *p=copy;while(*p&&s_match_count<6){char *entry=p;char *end=strchr(p,';');if(end)*end=0;char *sep=strchr(entry,'~');if(!sep)break;*sep++=0;char *name=strchr(sep,'~');if(name)*name++=0;char *home_logo=name?strchr(name,'~'):NULL;if(home_logo)*home_logo++=0;char *away_logo=home_logo?strchr(home_logo,'~'):NULL;if(away_logo)*away_logo++=0;
-      snprintf(s_match_ids[s_match_count],sizeof(s_match_ids[0]),"%.15s",entry);snprintf(s_match_names[s_match_count],sizeof(s_match_names[0]),"%.7s-%.7s",sep,name?name:"");snprintf(s_match_home_logos[s_match_count],sizeof(s_match_home_logos[0]),"%.15s",home_logo?home_logo:"");snprintf(s_match_away_logos[s_match_count],sizeof(s_match_away_logos[0]),"%.15s",away_logo?away_logo:"");s_match_count++;if(!end)break;p=end+1;}
-    s_list_mode=true;s_match_cursor=0;redraw_list();return;
+    if(!s_receiving_list){s_match_count=0;s_receiving_list=true;}char copy[512];utf8_copy(copy,sizeof(copy),list->value->cstring);char *p=copy;while(*p&&s_match_count<48){char *entry=p;char *end=strchr(p,';');if(end)*end=0;char *sep=strchr(entry,'~');if(!sep)break;*sep++=0;char *name=strchr(sep,'~');if(name)*name++=0;char *home_logo=name?strchr(name,'~'):NULL;if(home_logo)*home_logo++=0;char *away_logo=home_logo?strchr(home_logo,'~'):NULL;if(away_logo)*away_logo++=0;
+      utf8_copy(s_match_ids[s_match_count],sizeof(s_match_ids[0]),entry);snprintf(s_match_names[s_match_count],sizeof(s_match_names[0]),"%s・%s",sep,name?name:"");utf8_copy(s_match_home_logos[s_match_count],sizeof(s_match_home_logos[0]),home_logo);utf8_copy(s_match_away_logos[s_match_count],sizeof(s_match_away_logos[0]),away_logo);s_match_count++;if(!end)break;p=end+1;}
+    s_list_mode=true;Tuple *list_end=dict_find(iter,K_LIST_END);if(list_end&&list_end->value->uint8){s_receiving_list=false;s_match_cursor=0;if(s_menu)menu_layer_set_selected_index(s_menu,(MenuIndex){.row=0,.section=0},MenuRowAlignNone,false);redraw_list();}return;
   }
   if (t->value->uint8 == MSG_ERROR) {
     Tuple *e = dict_find(iter, K_ERROR); snprintf(s_status_text, sizeof(s_status_text), "%s", e ? e->value->cstring : "Update failed");
@@ -199,7 +208,7 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   Tuple *home=dict_find(iter,K_HOME), *away=dict_find(iter,K_AWAY), *status=dict_find(iter,K_STATUS);
   Tuple *sh=dict_find(iter,K_SETS_HOME), *sa=dict_find(iter,K_SETS_AWAY), *active=dict_find(iter,K_ACTIVE_SET);
   Tuple *upd=dict_find(iter,K_UPDATED), *start=dict_find(iter,K_START);
-  if (home) snprintf(s_teams_text,sizeof(s_teams_text),"%.11s  %.11s",home->value->cstring,away?away->value->cstring:"?");
+  if (home) snprintf(s_teams_text,sizeof(s_teams_text),"%s  %s",home->value->cstring,away?away->value->cstring:"?");
 #if defined(PBL_PLATFORM_GABBRO)
   Tuple *home_id=dict_find(iter,K_HOME_ID), *away_id=dict_find(iter,K_AWAY_ID);
   snprintf(s_current_home_logo,sizeof(s_current_home_logo),"%.15s",home_id?home_id->value->cstring:"");
@@ -272,6 +281,9 @@ static void load(Window *window) {
   text_layer(&s_sets,sets_frame,round?FONT_KEY_GOTHIC_28_BOLD:FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   s_score_rows_frame=rows_frame;text_layer_set_font(s_rows,fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
+  s_menu=menu_layer_create(GRect(0,status_frame.origin.y+status_frame.size.h,b.size.w,b.size.h-status_frame.origin.y-status_frame.size.h));
+  menu_layer_set_callbacks(s_menu,NULL,(MenuLayerCallbacks){.get_num_rows=menu_get_count,.get_cell_height=menu_get_height,.draw_row=menu_draw_row,.select_click=menu_select});
+  menu_layer_set_click_config_onto_window(s_menu,window);layer_add_child(root,menu_layer_get_layer(s_menu));layer_set_hidden(menu_layer_get_layer(s_menu),true);
   text_layer(&s_updated,updated_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
   update_time();
   #undef LINE
@@ -286,6 +298,7 @@ static void unload(Window *window) {
   if(s_home_logo_layer)bitmap_layer_destroy(s_home_logo_layer);
   if(s_away_logo_layer)bitmap_layer_destroy(s_away_logo_layer);
 #endif
+  if(s_menu)menu_layer_destroy(s_menu);
   text_layer_destroy(s_status); text_layer_destroy(s_teams); text_layer_destroy(s_score);
   text_layer_destroy(s_sets); text_layer_destroy(s_rows); text_layer_destroy(s_updated);
 }
@@ -294,7 +307,7 @@ static void init(void) {
   s_window=window_create(); window_set_window_handlers(s_window,(WindowHandlers){.load=load,.unload=unload});
   window_set_click_config_provider(s_window,click_config); window_stack_push(s_window,true);
   app_message_register_inbox_received(receive); app_message_register_inbox_dropped(inbox_dropped);
-  app_message_register_outbox_failed(failed); app_message_open(512,512);
+  app_message_register_outbox_failed(failed); app_message_open(1024,1024);
   s_refresh_timer=app_timer_register(30000,tick,NULL); send_request(false);
 }
 static void deinit(void) { tick_timer_service_unsubscribe(); if(s_refresh_timer)app_timer_cancel(s_refresh_timer); window_destroy(s_window); }

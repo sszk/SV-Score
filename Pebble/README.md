@@ -20,7 +20,7 @@ Offline parser and schedule/detail message checks run with `node Pebble/tests/pa
 ## Controls
 
 - UP / DOWN on the score screen switches to the previous or next match in today's schedule. The phone applies the configured minimum interval to the detail request.
-- SELECT opens today's match list. UP / DOWN moves through the first five matches, and SELECT switches to the highlighted match.
+- SELECT opens today's match list. UP / DOWN scrolls through all matches for the JST date, and SELECT switches to the highlighted match.
 - Hold SELECT on the score screen to request a manual refresh.
 - BACK returns to the Pebble launcher.
 - In the Pebble app's Settings page, enter favorite team slugs in priority order, separated by commas (initially `himeji`), choose 30/60/120/300 seconds, and enable or disable vibration.
@@ -31,7 +31,7 @@ Offline parser and schedule/detail message checks run with `node Pebble/tests/pa
 - The detail parser follows the current selectors in `Sources/ScoreCore/Parser.swift`. If the official page structure changes, the last cached score stays visible and an error is shown.
 - A 403 or 429 stops automatic requests. Manual refresh resumes only after `Retry-After` (or a one-hour fallback when the server gives no value). The app does not try to evade access limits.
 - PebbleKit JS may pause when iOS backgrounds the Pebble app. Updates and vibration are not guaranteed while the watchapp or its phone companion is not active. Lock-screen and Bluetooth reconnect behavior require device testing.
-- If there are no matches today, the phone checks the official home page for the next favorite match. The Settings page accepts favorite slugs as text and preserves their priority order, but does not yet provide a team catalog or reorder buttons. The watch list is limited to five rows.
+- If there are no matches today, the phone checks the official home page for the next favorite match to show its score. That future match does not appear in today's list. The Settings page accepts favorite slugs as text and preserves their priority order, but does not yet provide a team catalog or reorder buttons.
 - The SDK bundle was compiled for emery and gabbro. Emulator rendering, phone configuration flow, network behavior on a locked iPhone, vibration, and physical watches still need verification. The two display layouts have not been visually tuned against emulator screenshots.
 
 ## Project notes
