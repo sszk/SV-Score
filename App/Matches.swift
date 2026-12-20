@@ -3,6 +3,29 @@ import ScoreCore
 
 extension Store {
     var favorites: [String] { favoriteList.split(separator: ",").map(String.init) }
+
+    func sameDayMatches(around match: Match) -> [Match] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Site.zone
+        let anchorDate = match.start ?? listingsDate
+        var matches = listings.filter { listed in
+            guard let anchorDate else { return false }
+            if let date = listed.start { return calendar.isDate(date, inSameDayAs: anchorDate) }
+            guard let listingsDate else { return false }
+            return calendar.isDate(listingsDate, inSameDayAs: anchorDate)
+        }
+        guard !matches.contains(where: { $0.id == match.id }) else { return matches }
+        if let start = match.start,
+           let index = matches.firstIndex(where: { candidate in
+               candidate.start.map { $0 > start } ?? false
+           }) {
+            matches.insert(match, at: index)
+        } else {
+            matches.append(match)
+        }
+        return matches
+    }
+
     func setFavorites(_ ids: [String]) {
         objectWillChange.send()
         favoriteList = ids.joined(separator: ",")

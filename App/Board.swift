@@ -9,11 +9,7 @@ struct Board: View {
     @FocusState private var enteringMatch: Bool
 
     private var displayMatch: Match? {
-        #if os(iOS)
         store.match ?? store.listings.first { $0.id == store.selected }
-        #else
-        store.match
-        #endif
     }
 
     private func openMatch() {
@@ -37,6 +33,7 @@ struct Board: View {
                     #endif
                     .focused($enteringMatch).onSubmit(openMatch)
                 Button("Open", action: openMatch).disabled(input.isEmpty)
+                MatchNavigationButtons()
             }
             if let match = displayMatch {
                 #if os(iOS)
@@ -92,17 +89,7 @@ private struct MatchCarousel: View {
     let match: Match
 
     private var pages: [Match] {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = Site.zone
-        let anchorDate = match.start ?? store.listingsDate
-        var matches = store.listings.filter { listed in
-            guard let anchorDate else { return false }
-            if let date = listed.start { return calendar.isDate(date, inSameDayAs: anchorDate) }
-            guard let listingsDate = store.listingsDate else { return false }
-            return calendar.isDate(listingsDate, inSameDayAs: anchorDate)
-        }
-        if !matches.contains(where: { $0.id == match.id }) { matches.append(match) }
-        return matches
+        store.sameDayMatches(around: match)
     }
 
     var body: some View {
@@ -129,6 +116,47 @@ private struct MatchCarousel: View {
     }
 }
 #endif
+
+private struct MatchNavigationButtons: View {
+    @EnvironmentObject private var store: Store
+
+    private var state: (matches: [Match], index: Int)? {
+        guard let match = store.match ?? store.listings.first(where: { $0.id == store.selected }) else { return nil }
+        let matches = store.sameDayMatches(around: match)
+        guard let index = matches.firstIndex(where: { $0.id == store.selected }) else { return nil }
+        return (matches, index)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            button(direction: -1)
+            button(direction: 1)
+        }
+    }
+
+    @ViewBuilder private func button(direction: Int) -> some View {
+        let current = state
+        let destination = current.map { $0.index + direction }
+        let enabled = current.map { $0.matches.indices.contains($0.index + direction) } ?? false
+        Button {
+            guard let current, let destination, current.matches.indices.contains(destination) else { return }
+            store.choose(current.matches[destination].id)
+        } label: {
+            Image(systemName: "triangle.fill")
+                .font(.system(size: 9, weight: .bold))
+                .rotationEffect(.degrees(direction < 0 ? -90 : 90))
+                .frame(width: 30, height: 30)
+                #if os(iOS)
+                .frame(width: 44, height: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(direction < 0 ? "Previous match" : "Next match")
+        .accessibilityLabel(direction < 0 ? "Previous match" : "Next match")
+        .disabled(!enabled)
+    }
+}
 
 struct Score: View {
     @AppStorage("logos") var logos = true
