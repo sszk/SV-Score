@@ -35,7 +35,7 @@ struct Board: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Score(match: match)
                         RallyHistory(match: match).id(match.id)
-                        History(plays: match.plays).id(match.id)
+                        History(plays: match.plays, home: match.home, away: match.away).id(match.id)
                     }.frame(maxWidth: .infinity)
                 }
             } else {
