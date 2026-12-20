@@ -40,14 +40,8 @@ struct Board: View {
             }
             if let match = displayMatch {
                 #if os(iOS)
-                VStack(alignment: .leading, spacing: 14) {
-                    ScoreCarousel(match: match)
-                    RallyHistory(match: match).id(match.id)
-                    History(plays: match.plays, home: match.home, away: match.away, expands: true)
-                        .id(match.id)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                MatchCarousel(match: match)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #else
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -93,20 +87,22 @@ struct Board: View {
 }
 
 #if os(iOS)
-private struct ScoreCarousel: View {
+private struct MatchCarousel: View {
     @EnvironmentObject private var store: Store
     let match: Match
 
     private var pages: [Match] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Site.zone
-        let anchorDate = match.start ?? store.listings.first { $0.id == match.id }?.start
+        let anchorDate = match.start ?? store.listingsDate
         var matches = store.listings.filter { listed in
-            guard let anchorDate, let date = listed.start else { return false }
-            return calendar.isDate(date, inSameDayAs: anchorDate)
+            guard let anchorDate else { return false }
+            if let date = listed.start { return calendar.isDate(date, inSameDayAs: anchorDate) }
+            guard let listingsDate = store.listingsDate else { return false }
+            return calendar.isDate(listingsDate, inSameDayAs: anchorDate)
         }
         if !matches.contains(where: { $0.id == match.id }) { matches.append(match) }
-        return matches.sorted { ($0.start ?? .distantPast) < ($1.start ?? .distantPast) }
+        return matches
     }
 
     var body: some View {
@@ -115,13 +111,21 @@ private struct ScoreCarousel: View {
             set: { id in if id != store.selected { store.choose(id) } }
         )) {
             ForEach(pages) { page in
-                Score(match: page.id == store.match?.id ? match : page)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                let displayedMatch = page.id == store.match?.id ? match : page
+                VStack(alignment: .leading, spacing: 14) {
+                    Score(match: displayedMatch)
+                    RallyHistory(match: displayedMatch).id(page.id)
+                    History(plays: displayedMatch.plays, home: displayedMatch.home,
+                            away: displayedMatch.away, expands: true)
+                        .id(page.id)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .tag(page.id)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .frame(height: 260)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 #endif

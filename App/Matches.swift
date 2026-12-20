@@ -19,6 +19,7 @@ extension Store {
         loadingDay = true
         dayError = nil
         listings = []
+        listingsDate = nil
         dayTask = Task {
             defer {
                 if !Task.isCancelled {
@@ -30,6 +31,7 @@ extension Store {
                 let matches = try await client.schedule(on: day)
                 try Task.checkCancellation()
                 listings = matches
+                listingsDate = day
                 if startup && selected.isEmpty {
                     var preferred = Selection.preferred(matches, favorites: favorites, previous: UserDefaults.standard.string(forKey: "lastMatch"))
                     if preferred == nil { preferred = try await client.nextFavorite(favorites) }

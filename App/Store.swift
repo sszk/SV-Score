@@ -8,6 +8,7 @@ import ScoreCore
 final class Store: ObservableObject {
     @AppStorage("favorites") var favoriteList = "himeji"
     @Published var listings: [Match] = []
+    @Published var listingsDate: Date?
     @Published var loadingDay = false
     @Published var dayError: String?
     var started = false
