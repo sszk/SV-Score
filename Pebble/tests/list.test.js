@@ -3,7 +3,7 @@ const handlers = {}, sent = [], store = {};
 const NativeDate = Date;
 let now = NativeDate.UTC(2026, 11, 20, 14, 59, 59);
 global.Date = class extends NativeDate { static now() { return now; } };
-global.Pebble = { addEventListener: (name, fn) => { handlers[name] = fn; }, sendAppMessage: message => sent.push(message), vibrate: () => {}, openURL: () => {} };
+global.Pebble = { addEventListener: (name, fn) => { handlers[name] = fn; }, sendAppMessage: (message, ok) => { sent.push(message); if (ok) ok(); }, vibrate: () => {}, openURL: () => {} };
 global.localStorage = { getItem: key => store[key] || null, setItem: (key, value) => { store[key] = value; } };
 function dateLabel() { const j = new Date(Date.now() + 9 * 3600000); return (j.getUTCMonth() + 1) + '.' + ('0' + j.getUTCDate()).slice(-2); }
 let currentCount = 0;
@@ -43,5 +43,9 @@ function requestList(requestID) {
   messages = await requestList(302);
   assert.strictEqual(messages.length, 1, 'JST date boundary must return a valid empty list');
   assert.strictEqual(messages[0].LIST, '');
+  handlers.ready();
+  messages = await requestList(400);
+  assert.strictEqual(messages.length, 1, 'list requests during initial schedule traffic should wait and complete');
+  assert.strictEqual(messages[0].LIST_END, true);
   console.log('Pebble list counts, chunking, UTF-8, stale cache, and JST boundary checks passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

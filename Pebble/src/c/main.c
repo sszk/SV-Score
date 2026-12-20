@@ -59,6 +59,10 @@ static GRect s_score_rows_frame;
 static char s_match_home_logos[48][16],s_match_away_logos[48][16];
 static char s_current_home_logo[16],s_current_away_logo[16];
 static void restore_score_view(void);
+static uint8_t s_pending_type=0;
+static uint32_t s_pending_request=0;
+static int8_t s_pending_delta=0;
+static char s_pending_match[16];
 static void utf8_copy(char *dst,size_t size,const char *src){if(!size)return;if(!src)src="";size_t len=strlen(src);if(len<size){memcpy(dst,src,len+1);return;}size_t n=size-1,start=n;while(start&&((unsigned char)src[start]&0xc0)==0x80)start--;unsigned char lead=(unsigned char)src[start];size_t needed=(lead&0x80)==0?1:(lead&0xe0)==0xc0?2:(lead&0xf0)==0xe0?3:(lead&0xf8)==0xf0?4:1;if(start+needed>n)n=start;memcpy(dst,src,n);dst[n]=0;}
 
 static void update_time(void) {
@@ -133,6 +137,8 @@ static void send_request(bool manual) {
   dict_write_uint8(iter, K_SELECT, manual ? 1 : 0); dict_write_end(iter);
   app_message_outbox_send(); strcpy(s_status_text, "Updating..."); draw();
 }
+static void dispatch_action(uint8_t type,uint32_t request,const char *match,int8_t delta){DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK){s_pending_type=type;s_pending_request=request;s_pending_delta=delta;utf8_copy(s_pending_match,sizeof(s_pending_match),match);return;}dict_write_uint8(iter,K_TYPE,type);dict_write_uint32(iter,K_REQUEST_ID,request);if(type==MSG_SELECT)dict_write_cstring(iter,K_SELECT,match?match:"");else if(type==MSG_MOVE)dict_write_int8(iter,K_SELECT,delta);dict_write_end(iter);AppMessageResult result=app_message_outbox_send();if(result!=APP_MSG_OK){s_pending_type=type;s_pending_request=request;s_pending_delta=delta;utf8_copy(s_pending_match,sizeof(s_pending_match),match);}}
+static void outbox_sent(DictionaryIterator *iter,void *ctx){if(!s_pending_type)return;uint8_t type=s_pending_type;uint32_t request=s_pending_request;int8_t delta=s_pending_delta;char match[sizeof(s_pending_match)];strcpy(match,s_pending_match);s_pending_type=0;dispatch_action(type,request,match,delta);}
 static uint16_t menu_get_count(MenuLayer *menu, uint16_t section, void *ctx) { return s_match_count; }
 static int16_t menu_get_height(MenuLayer *menu, MenuIndex *cell, void *ctx) { return 44; }
 static void menu_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *cell, void *ctx_data) {
@@ -140,8 +146,7 @@ static void menu_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *cel
 }
 static void menu_select(MenuLayer *menu, MenuIndex *cell, void *ctx) {
   if(cell->row >= s_match_count)return;
-  DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK)return;
-  dict_write_uint8(iter,K_TYPE,MSG_SELECT);dict_write_uint32(iter,K_REQUEST_ID,++s_request);dict_write_cstring(iter,K_SELECT,s_match_ids[cell->row]);dict_write_end(iter);app_message_outbox_send();
+  dispatch_action(MSG_SELECT,++s_request,s_match_ids[cell->row],0);
   s_list_mode=false;restore_score_view();strcpy(s_status_text,"Loading score...");draw();
 }
 static void redraw_list(void) {
@@ -170,16 +175,14 @@ static void restore_score_view(void) {
 }
 static void move_cursor(int delta) { if(!s_match_count)return; s_match_cursor=(s_match_cursor+s_match_count+delta)%s_match_count; menu_layer_set_selected_index(s_menu,(MenuIndex){.row=s_match_cursor,.section=0},MenuRowAlignCenter,false); }
 static void back_click(ClickRecognizerRef r, void *ctx) { if(s_list_mode){++s_request;s_list_mode=false;restore_score_view();}else window_stack_pop(true); }
-static void move_match(int delta) { DictionaryIterator *iter;if(app_message_outbox_begin(&iter)!=APP_MSG_OK)return;dict_write_uint8(iter,K_TYPE,MSG_MOVE);dict_write_uint32(iter,K_REQUEST_ID,++s_request);dict_write_int8(iter,K_SELECT,delta);dict_write_end(iter);app_message_outbox_send();strcpy(s_status_text,"Selecting match...");draw(); }
+static void move_match(int delta) { dispatch_action(MSG_MOVE,++s_request,NULL,(int8_t)delta);strcpy(s_status_text,"Selecting match...");draw(); }
 static void up(ClickRecognizerRef r, void *ctx) { if(s_list_mode)move_cursor(-1);else move_match(-1); }
 static void down(ClickRecognizerRef r, void *ctx) { if(s_list_mode)move_cursor(1);else move_match(1); }
 static void select_click(ClickRecognizerRef r, void *ctx) {
-  DictionaryIterator *iter; if (app_message_outbox_begin(&iter) != APP_MSG_OK) return;
-  if(s_list_mode && s_match_count) { dict_write_uint8(iter,K_TYPE,MSG_SELECT); dict_write_uint32(iter,K_REQUEST_ID,++s_request); dict_write_cstring(iter,K_SELECT,s_match_ids[s_match_cursor]); s_list_mode=false;restore_score_view(); }
-  else if(s_list_mode) { dict_write_uint8(iter,K_TYPE,MSG_REFRESH);dict_write_uint32(iter,K_REQUEST_ID,++s_request);s_list_mode=false;restore_score_view(); }
-  else { snprintf(s_saved_status,sizeof(s_saved_status),"%s",s_status_text);snprintf(s_saved_rows,sizeof(s_saved_rows),"%s",s_rows_text);dict_write_uint8(iter, K_TYPE, MSG_LIST); dict_write_uint32(iter, K_REQUEST_ID, ++s_request); s_list_mode=true; }
-  dict_write_end(iter); app_message_outbox_send();
-  if(s_list_mode){strcpy(s_status_text,"Loading matches...");draw();}else{strcpy(s_status_text,"Loading score...");draw();}
+  if(s_list_mode && s_match_count) { dispatch_action(MSG_SELECT,++s_request,s_match_ids[s_match_cursor],0);s_list_mode=false;restore_score_view(); }
+  else if(s_list_mode) { dispatch_action(MSG_REFRESH,++s_request,NULL,0);s_list_mode=false;restore_score_view(); }
+  else { snprintf(s_saved_status,sizeof(s_saved_status),"%s",s_status_text);snprintf(s_saved_rows,sizeof(s_saved_rows),"%s",s_rows_text);s_list_mode=true;dispatch_action(MSG_LIST,++s_request,NULL,0); }
+  if(s_list_mode){s_match_count=0;s_receiving_list=false;redraw_list();strcpy(s_status_text,"Loading matches...");draw();}else{strcpy(s_status_text,"Loading score...");draw();}
 }
 static void select_long(ClickRecognizerRef r, void *ctx) { send_request(true); }
 static void click_config(void *ctx) {
@@ -199,11 +202,15 @@ static void receive(DictionaryIterator *iter, void *ctx) {
     s_list_mode=true;Tuple *list_end=dict_find(iter,K_LIST_END);if(list_end&&list_end->value->uint8){s_receiving_list=false;s_match_cursor=0;if(s_menu)menu_layer_set_selected_index(s_menu,(MenuIndex){.row=0,.section=0},MenuRowAlignNone,false);redraw_list();}return;
   }
   if (t->value->uint8 == MSG_ERROR) {
+    if(s_list_mode){s_list_mode=false;s_receiving_list=false;restore_score_view();}
     Tuple *e = dict_find(iter, K_ERROR); snprintf(s_status_text, sizeof(s_status_text), "%s", e ? e->value->cstring : "Update failed");
     if (!s_have_score) strcpy(s_updated_text, "No saved score");
     draw(); return;
   }
   if (t->value->uint8 != MSG_SCORE) return;
+  // A delayed score response can share a request ID with the list request.
+  // Never let it hide the list while the list response is pending or visible.
+  if(s_list_mode)return;
   s_list_mode=false;
   Tuple *home=dict_find(iter,K_HOME), *away=dict_find(iter,K_AWAY), *status=dict_find(iter,K_STATUS);
   Tuple *sh=dict_find(iter,K_SETS_HOME), *sa=dict_find(iter,K_SETS_AWAY), *active=dict_find(iter,K_ACTIVE_SET);
@@ -254,7 +261,7 @@ static void receive(DictionaryIterator *iter, void *ctx) {
   snprintf(s_rows_text,sizeof(s_rows_text),"%s",rows);
   snprintf(s_updated_text,sizeof(s_updated_text),"Updated %s",upd?upd->value->cstring:"--:--"); s_have_score=true; draw();
 }
-static void failed(DictionaryIterator *iter, AppMessageResult reason, void *ctx) { if(!s_have_score) strcpy(s_status_text,"Phone unavailable"); draw(); }
+static void failed(DictionaryIterator *iter, AppMessageResult reason, void *ctx) { if(s_pending_type)outbox_sent(iter,ctx);if(!s_have_score) strcpy(s_status_text,"Phone unavailable"); draw(); }
 static void inbox_dropped(AppMessageResult reason, void *ctx) { if(!s_have_score) strcpy(s_status_text,"Message dropped"); draw(); }
 static void tick(void *ctx) { if(!s_list_mode)send_request(false);s_refresh_timer=app_timer_register(30000,tick,NULL); }
 static void load(Window *window) {
@@ -307,6 +314,7 @@ static void init(void) {
   s_window=window_create(); window_set_window_handlers(s_window,(WindowHandlers){.load=load,.unload=unload});
   window_set_click_config_provider(s_window,click_config); window_stack_push(s_window,true);
   app_message_register_inbox_received(receive); app_message_register_inbox_dropped(inbox_dropped);
+  app_message_register_outbox_sent(outbox_sent);
   app_message_register_outbox_failed(failed); app_message_open(1024,1024);
   s_refresh_timer=app_timer_register(30000,tick,NULL); send_request(false);
 }
