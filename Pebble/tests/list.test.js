@@ -38,6 +38,9 @@ function requestList(requestID) {
   store['today-schedule'] = JSON.stringify({ day, matches: [{ id: '49999', day, home: { id: 'himeji' }, away: { id: 'gunma' } }] });
   let messages = await requestList(301);
   assert(!messages.some(m => m.LIST && m.LIST.includes('49999')), 'yesterday cache must not enter today list');
+  store['today-schedule'] = JSON.stringify({ day: dateLabel(), matches: [{ id: '49998', status: 'Finished', home: { id: 'himeji' }, away: { id: 'gunma' } }] });
+  messages = await requestList(303);
+  assert(!messages.some(m => m.LIST && m.LIST.includes('49998')), 'legacy cache entries without their own match day must be discarded');
   now = NativeDate.UTC(2026, 11, 20, 15, 0, 1);
   currentCount = 0; store['today-schedule'] = 'null';
   messages = await requestList(302);
