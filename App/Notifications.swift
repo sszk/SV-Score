@@ -55,8 +55,9 @@ private final class SoundWorker: NSObject {
             } else {
                 try session.setCategory(.ambient)
             }
+            try session.setActive(true)
         } catch {
-            NSLog("Unable to configure audio session: %@", error.localizedDescription)
+            NSLog("Unable to activate update sound audio session: %@", error.localizedDescription)
             return
         }
         #endif
