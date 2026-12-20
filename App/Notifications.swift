@@ -19,54 +19,50 @@ struct UpdateSound {
     }
 }
 #else
+@MainActor
 enum UpdateSound {
-    private static let worker = SoundWorker()
-    private static let playbackThread: Thread = {
-        let thread = Thread(target: worker, selector: #selector(SoundWorker.run), object: nil)
-        thread.name = "UpdateSound.playback"
-        thread.start()
-        return thread
-    }()
+    private static var player: AVAudioPlayer?
+    private static var playbackTask: Task<Void, Never>?
 
     static func play(preview: Bool = false) {
-        let settings: [String: Any] = [
-            "selection": UserDefaults.standard.integer(forKey: "updateSound"),
-            "soundInSilentMode": preview || UserDefaults.standard.bool(forKey: "soundInSilentMode")
-        ]
-        worker.perform(#selector(SoundWorker.play(_:)), on: playbackThread, with: settings, waitUntilDone: false)
-    }
-}
-
-private final class SoundWorker: NSObject {
-    private var player: AVAudioPlayer?
-
-    @objc func run() {
-        let runLoop = RunLoop.current
-        runLoop.add(Timer(timeInterval: 3600, repeats: true) { _ in }, forMode: .default)
-        runLoop.run()
+        let selection = UserDefaults.standard.integer(forKey: "updateSound")
+        let soundInSilentMode = preview || UserDefaults.standard.bool(forKey: "soundInSilentMode")
+        playbackTask?.cancel()
+        playbackTask = Task {
+            await playOnIOS(selection: selection, soundInSilentMode: soundInSilentMode)
+        }
     }
 
-    @objc func play(_ settings: [String: Any]) {
-        #if os(iOS)
+    private static func playOnIOS(selection: Int, soundInSilentMode: Bool) async {
         do {
             let session = AVAudioSession.sharedInstance()
-            if settings["soundInSilentMode"] as? Bool == true {
+            if soundInSilentMode {
                 try session.setCategory(.playback, options: .mixWithOthers)
             } else {
                 try session.setCategory(.ambient)
             }
-            try session.setActive(true)
+            if #available(iOS 27.0, *) {
+                guard try await session.activate() else {
+                    NSLog("Unable to activate update sound audio session")
+                    return
+                }
+            } else {
+                try await Task.detached {
+                    try AVAudioSession.sharedInstance().setActive(true)
+                }.value
+            }
         } catch {
             NSLog("Unable to activate update sound audio session: %@", error.localizedDescription)
             return
         }
-        #endif
-        playSound(settings["selection"] as? Int ?? 0)
+        guard !Task.isCancelled else { return }
+        playSound(selection)
     }
 
-    private func playSound(_ selection: Int) {
+    private static func playSound(_ selection: Int) {
         do {
-            player = try AVAudioPlayer(data: Self.soundData(selection))
+            player = try AVAudioPlayer(data: soundData(selection))
+            player?.prepareToPlay()
             if player?.play() != true {
                 NSLog("Unable to play update sound")
             }
