@@ -15,7 +15,7 @@ struct History: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 7) {
                         ForEach(plays) { play in
-                            row(play, latest: play.id == plays.first?.id)
+                            row(play, team: team(for: play), latest: play.id == plays.first?.id)
                         }
                     }.scrollTargetLayout()
                 }
@@ -24,8 +24,26 @@ struct History: View {
             }
         }
     }
-    func row(_ play: Play, latest: Bool) -> some View {
-        let team = play.team == home.name ? home : away
+    private func team(for play: Play) -> Team {
+        let label = play.team.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .filter { $0.isLetter || $0.isNumber }
+        func matches(_ team: Team) -> Bool {
+            let name = team.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                .filter { $0.isLetter || $0.isNumber }
+            return label.count >= 2 && (name.contains(label) || label.contains(name))
+        }
+        if matches(home) { return home }
+        if matches(away) { return away }
+
+        guard let index = plays.firstIndex(where: { $0.id == play.id }),
+              plays.indices.contains(index + 1),
+              let current = play.points, let previous = plays[index + 1].points else { return home }
+        if current.home > previous.home { return home }
+        if current.away > previous.away { return away }
+        return home
+    }
+
+    func row(_ play: Play, team: Team, latest: Bool) -> some View {
         let similarColors = home.hasSimilarBrandColor(to: away)
         let baseOpacity = similarColors ? (team.id == home.id ? 0.15 : 0.30) : 0.15
         return VStack(alignment: .leading, spacing: 2) {
