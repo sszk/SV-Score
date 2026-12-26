@@ -265,10 +265,10 @@ static void load(Window *window) {
   text_layer(&s_teams,teams_frame,FONT_KEY_GOTHIC_18_BOLD,GTextAlignmentCenter);
   int score_center=score_frame.origin.x+score_frame.size.w/2;
   GRect home_score_frame=round?GRect(score_center-72,score_frame.origin.y,64,score_frame.size.h):GRect(score_frame.origin.x,score_frame.origin.y,score_frame.size.w/2,score_frame.size.h);
-  GRect separator_frame=round?GRect(score_center-10,score_frame.origin.y+5,20,score_frame.size.h-5):GRect(score_center-10,score_frame.origin.y,20,score_frame.size.h);
+  GRect separator_frame=GRect(score_center-10,score_frame.origin.y,20,score_frame.size.h);
   GRect away_score_frame=round?GRect(score_center+8,score_frame.origin.y,64,score_frame.size.h):GRect(score_center,score_frame.origin.y,score_frame.size.w/2,score_frame.size.h);
   text_layer(&s_score_home,home_score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
-  text_layer(&s_score_separator,separator_frame,FONT_KEY_GOTHIC_28_BOLD,GTextAlignmentCenter);
+  text_layer(&s_score_separator,separator_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
   text_layer(&s_score_away,away_score_frame,FONT_KEY_BITHAM_42_BOLD,GTextAlignmentCenter);
   text_layer(&s_sets,sets_frame,round?FONT_KEY_GOTHIC_28_BOLD:FONT_KEY_GOTHIC_18,GTextAlignmentCenter);
   text_layer(&s_rows,rows_frame,FONT_KEY_GOTHIC_14,GTextAlignmentCenter);
